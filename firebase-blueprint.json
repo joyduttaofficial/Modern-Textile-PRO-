@@ -1,0 +1,515 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account metadata and active workspace preference.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "activeTenantId": { "type": "string", "maxLength": 128 },
+        "preferredLang": { "type": "string", "enum": ["en", "bn"] },
+        "preferredTheme": { "type": "string", "enum": ["light", "dark"] },
+        "tenantIds": { "type": "array", "description": "Up to 10 tenant IDs belonging to user" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "preferredLang", "createdAt", "updatedAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Configurable SaaS pricing package.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 60 },
+        "nameBn": { "type": "string", "maxLength": 80 },
+        "priceBdt": { "type": "number" },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly", "custom"] },
+        "maxBranches": { "type": "number" },
+        "maxUsers": { "type": "number" },
+        "rollTracking": { "type": "boolean" },
+        "reportsExport": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "features": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "priceBdt", "billingCycle", "isActive", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Subscription discount coupon.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 40 },
+        "discountPercent": { "type": "number" },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "discountPercent", "isActive", "createdAt"]
+    },
+    "SubscriptionPayment": {
+      "title": "SubscriptionPayment",
+      "description": "Tenant subscription payment submission pending manual or verified approval.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "maxLength": 128 },
+        "tenantName": { "type": "string", "maxLength": 140 },
+        "planId": { "type": "string", "maxLength": 64 },
+        "amountBdt": { "type": "number" },
+        "method": { "type": "string", "enum": ["bkash", "nagad", "bank", "cash", "manual"] },
+        "referenceNo": { "type": "string", "maxLength": 100 },
+        "couponCode": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "submittedBy": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "tenantName", "planId", "amountBdt", "method", "status", "submittedBy", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Platform support ticket submitted by a tenant.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "maxLength": 128 },
+        "tenantName": { "type": "string", "maxLength": 140 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 1200 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "adminReply": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "tenantName", "createdBy", "subject", "message", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "Tenant": {
+      "title": "Tenant",
+      "description": "Isolated textile business workspace.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "businessType": { "type": "string", "maxLength": 80 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "currency": { "type": "string", "enum": ["BDT", "INR", "USD"] },
+        "defaultUnit": { "type": "string", "enum": ["meter", "yard", "feet", "inch", "piece", "roll", "thaan"] },
+        "defaultRollStrategy": { "type": "string", "enum": ["manual", "fifo"] },
+        "vatRatePercent": { "type": "number" },
+        "planId": { "type": "string", "maxLength": 64 },
+        "subscriptionStatus": { "type": "string", "enum": ["trial", "active", "expired", "suspended"] },
+        "trialEndsAt": { "type": "string", "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "memberCount": { "type": "number" },
+        "invoicePrefix": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "businessType", "ownerUid", "currency", "defaultUnit", "defaultRollStrategy", "planId", "subscriptionStatus", "isActive", "createdAt", "updatedAt"]
+    },
+    "TenantMember": {
+      "title": "TenantMember",
+      "description": "Employee membership and RBAC role inside a tenant workspace.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "branch_manager", "store_manager", "cashier", "sales_employee", "inventory_manager", "accountant", "warehouse_manager"] },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "role", "isActive", "createdAt", "updatedAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Retail shop branch belonging to a tenant.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "code": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 250 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "isMain": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "isActive", "createdAt", "updatedAt"]
+    },
+    "Warehouse": {
+      "title": "Warehouse",
+      "description": "Fabric storage warehouse linked to a branch.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "code": { "type": "string", "maxLength": 30 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "address": { "type": "string", "maxLength": 250 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "branchId", "isActive", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Master fabric product specification in catalog.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "sku": { "type": "string", "maxLength": 64 },
+        "barcode": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 80 },
+        "brand": { "type": "string", "maxLength": 80 },
+        "fabricType": { "type": "string", "maxLength": 80 },
+        "collection": { "type": "string", "maxLength": 80 },
+        "designNo": { "type": "string", "maxLength": 60 },
+        "pattern": { "type": "string", "maxLength": 60 },
+        "composition": { "type": "string", "maxLength": 160 },
+        "widthInch": { "type": "string", "maxLength": 40 },
+        "gsm": { "type": "string", "maxLength": 30 },
+        "defaultSupplierId": { "type": "string", "maxLength": 128 },
+        "purchaseCostPaisa": { "type": "number" },
+        "retailPricePaisa": { "type": "number" },
+        "wholesalePricePaisa": { "type": "number" },
+        "minPricePaisa": { "type": "number" },
+        "lowStockThresholdMm": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 600 },
+        "customAttributes": { "type": "object" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sku", "category", "fabricType", "purchaseCostPaisa", "retailPricePaisa", "wholesalePricePaisa", "status", "createdAt", "updatedAt"]
+    },
+    "ProductVariant": {
+      "title": "ProductVariant",
+      "description": "Color or pattern variant of a fabric product.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "color": { "type": "string", "maxLength": 60 },
+        "colorHex": { "type": "string", "maxLength": 12 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "barcode": { "type": "string", "maxLength": 80 },
+        "retailPricePaisa": { "type": "number" },
+        "wholesalePricePaisa": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "color", "sku", "retailPricePaisa", "wholesalePricePaisa", "status", "createdAt", "updatedAt"]
+    },
+    "FabricRoll": {
+      "title": "FabricRoll",
+      "description": "Physical individual fabric roll/thaan with exact scaled integer meter tracking (1 meter = 10000 units).",
+      "type": "object",
+      "properties": {
+        "rollCode": { "type": "string", "maxLength": 40 },
+        "barcode": { "type": "string", "maxLength": 80 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 160 },
+        "variantId": { "type": "string", "maxLength": 128 },
+        "color": { "type": "string", "maxLength": 60 },
+        "warehouseId": { "type": "string", "maxLength": 128 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "purchaseId": { "type": "string", "maxLength": 128 },
+        "initialLengthScaled": { "type": "number" },
+        "remainingLengthScaled": { "type": "number" },
+        "damagedLengthScaled": { "type": "number" },
+        "baseUnit": { "type": "string", "enum": ["meter"] },
+        "displayUnit": { "type": "string", "enum": ["meter", "yard", "feet", "inch", "piece", "roll", "thaan"] },
+        "costPerMPaisa": { "type": "number" },
+        "retailPricePerMPaisa": { "type": "number" },
+        "wholesalePricePerMPaisa": { "type": "number" },
+        "lowThresholdScaled": { "type": "number" },
+        "purchaseDate": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["full", "partially_sold", "low", "empty", "damaged", "reserved"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rollCode", "productId", "productName", "warehouseId", "branchId", "initialLengthScaled", "remainingLengthScaled", "costPerMPaisa", "retailPricePerMPaisa", "status", "createdAt", "updatedAt"]
+    },
+    "InventoryMovement": {
+      "title": "InventoryMovement",
+      "description": "Immutable stock movement audit entry linked to a specific roll.",
+      "type": "object",
+      "properties": {
+        "rollId": { "type": "string", "maxLength": 128 },
+        "rollCode": { "type": "string", "maxLength": 40 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 160 },
+        "type": { "type": "string", "enum": ["PURCHASE_IN", "SALE_OUT", "TRANSFER_OUT", "TRANSFER_IN", "RETURN_IN", "DAMAGE_OUT", "ADJUSTMENT"] },
+        "deltaScaled": { "type": "number" },
+        "beforeScaled": { "type": "number" },
+        "afterScaled": { "type": "number" },
+        "referenceType": { "type": "string", "maxLength": 40 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "warehouseId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rollId", "rollCode", "productId", "type", "deltaScaled", "beforeScaled", "afterScaled", "actorUid", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer profile and receivable ledger balances.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 300 },
+        "type": { "type": "string", "enum": ["retail", "wholesale"] },
+        "creditLimitPaisa": { "type": "number" },
+        "openingBalancePaisa": { "type": "number" },
+        "totalPurchasePaisa": { "type": "number" },
+        "totalPaidPaisa": { "type": "number" },
+        "dueBalancePaisa": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "type", "creditLimitPaisa", "totalPurchasePaisa", "totalPaidPaisa", "dueBalancePaisa", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Textile supplier profile and payable ledger balances.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "company": { "type": "string", "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 300 },
+        "taxId": { "type": "string", "maxLength": 80 },
+        "paymentTerms": { "type": "string", "maxLength": 80 },
+        "openingBalancePaisa": { "type": "number" },
+        "totalPurchasePaisa": { "type": "number" },
+        "totalPaidPaisa": { "type": "number" },
+        "dueBalancePaisa": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "totalPurchasePaisa", "totalPaidPaisa", "dueBalancePaisa", "createdAt", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "POS invoice with roll-level line items and idempotency key.",
+      "type": "object",
+      "properties": {
+        "invoiceNo": { "type": "string", "maxLength": 40 },
+        "idempotencyKey": { "type": "string", "maxLength": 100 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 140 },
+        "saleType": { "type": "string", "enum": ["retail", "wholesale"] },
+        "items": { "type": "array" },
+        "subtotalPaisa": { "type": "number" },
+        "discountPaisa": { "type": "number" },
+        "vatPaisa": { "type": "number" },
+        "deliveryPaisa": { "type": "number" },
+        "totalPaisa": { "type": "number" },
+        "costTotalPaisa": { "type": "number" },
+        "paidPaisa": { "type": "number" },
+        "duePaisa": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "bank", "mixed", "due"] },
+        "status": { "type": "string", "enum": ["completed", "partial_return", "returned", "cancelled"] },
+        "dateKey": { "type": "string", "maxLength": 12 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNo", "branchId", "saleType", "items", "subtotalPaisa", "totalPaisa", "paidPaisa", "duePaisa", "paymentMethod", "status", "dateKey", "actorUid", "createdAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Supplier purchase order and goods receipt.",
+      "type": "object",
+      "properties": {
+        "poNumber": { "type": "string", "maxLength": 40 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 140 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "warehouseId": { "type": "string", "maxLength": 128 },
+        "items": { "type": "array" },
+        "totalPaisa": { "type": "number" },
+        "paidPaisa": { "type": "number" },
+        "duePaisa": { "type": "number" },
+        "status": { "type": "string", "enum": ["ordered", "partially_received", "received", "returned"] },
+        "dateKey": { "type": "string", "maxLength": 12 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["poNumber", "supplierId", "branchId", "warehouseId", "items", "totalPaisa", "paidPaisa", "duePaisa", "status", "dateKey", "actorUid", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Financial receipt or disbursement linked to a customer, supplier, or sale.",
+      "type": "object",
+      "properties": {
+        "direction": { "type": "string", "enum": ["in", "out"] },
+        "partyType": { "type": "string", "enum": ["customer", "supplier", "other"] },
+        "partyId": { "type": "string", "maxLength": 128 },
+        "partyName": { "type": "string", "maxLength": 140 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "method": { "type": "string", "enum": ["cash", "bkash", "nagad", "bank", "other"] },
+        "amountPaisa": { "type": "number" },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "dateKey": { "type": "string", "maxLength": 12 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["direction", "partyType", "method", "amountPaisa", "dateKey", "actorUid", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Operating expense or non-sales income record.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["expense", "income"] },
+        "category": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 160 },
+        "amountPaisa": { "type": "number" },
+        "method": { "type": "string", "enum": ["cash", "bkash", "nagad", "bank", "other"] },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "dateKey": { "type": "string", "maxLength": 12 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "category", "title", "amountPaisa", "method", "dateKey", "actorUid", "createdAt"]
+    },
+    "ReturnRecord": {
+      "title": "ReturnRecord",
+      "description": "Customer sales return or supplier purchase return with condition verification.",
+      "type": "object",
+      "properties": {
+        "returnType": { "type": "string", "enum": ["sales_return", "purchase_return"] },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "referenceNo": { "type": "string", "maxLength": 60 },
+        "rollId": { "type": "string", "maxLength": 128 },
+        "rollCode": { "type": "string", "maxLength": 40 },
+        "partyName": { "type": "string", "maxLength": 140 },
+        "lengthScaled": { "type": "number" },
+        "refundPaisa": { "type": "number" },
+        "condition": { "type": "string", "enum": ["resellable", "damaged"] },
+        "action": { "type": "string", "enum": ["restock", "write_off", "exchange", "refund"] },
+        "reason": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["approved", "pending"] },
+        "dateKey": { "type": "string", "maxLength": 12 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["returnType", "referenceNo", "lengthScaled", "refundPaisa", "condition", "action", "status", "dateKey", "actorUid", "createdAt"]
+    },
+    "StockTransfer": {
+      "title": "StockTransfer",
+      "description": "Roll transfer record between warehouses or branches.",
+      "type": "object",
+      "properties": {
+        "rollId": { "type": "string", "maxLength": 128 },
+        "rollCode": { "type": "string", "maxLength": 40 },
+        "productName": { "type": "string", "maxLength": 160 },
+        "fromWarehouseId": { "type": "string", "maxLength": 128 },
+        "toWarehouseId": { "type": "string", "maxLength": 128 },
+        "toBranchId": { "type": "string", "maxLength": 128 },
+        "lengthScaled": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rollId", "rollCode", "fromWarehouseId", "toWarehouseId", "toBranchId", "lengthScaled", "status", "actorUid", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app alert for low stock, near-empty rolls, dues, or transfers.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "enum": ["low_stock", "low_roll", "customer_due", "supplier_due", "transfer", "subscription", "system"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "category", "isRead", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit trail record.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "entityType", "summary", "actorUid", "createdAt"]
+    },
+    "TenantSetting": {
+      "title": "TenantSetting",
+      "description": "Modular provider credentials metadata and invoice settings.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 60 },
+        "config": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profile PII isolated by UID." },
+    "/plans/{planId}": { "schema": { "$ref": "#/entities/SubscriptionPlan" }, "description": "SaaS subscription pricing tiers." },
+    "/coupons/{couponId}": { "schema": { "$ref": "#/entities/Coupon" }, "description": "Discount coupons." },
+    "/subscriptionPayments/{paymentId}": { "schema": { "$ref": "#/entities/SubscriptionPayment" }, "description": "Manual subscription payment approvals." },
+    "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Tenant support tickets." },
+    "/platformAuditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Platform-level audit logs." },
+    "/tenants/{tenantId}": { "schema": { "$ref": "#/entities/Tenant" }, "description": "Tenant workspace metadata." },
+    "/tenants/{tenantId}/members/{memberUid}": { "schema": { "$ref": "#/entities/TenantMember" }, "description": "Workspace employees and RBAC roles." },
+    "/tenants/{tenantId}/branches/{branchId}": { "schema": { "$ref": "#/entities/Branch" }, "description": "Tenant retail branches." },
+    "/tenants/{tenantId}/warehouses/{warehouseId}": { "schema": { "$ref": "#/entities/Warehouse" }, "description": "Tenant warehouses." },
+    "/tenants/{tenantId}/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Fabric catalog products." },
+    "/tenants/{tenantId}/variants/{variantId}": { "schema": { "$ref": "#/entities/ProductVariant" }, "description": "Product color/pattern variants." },
+    "/tenants/{tenantId}/rolls/{rollId}": { "schema": { "$ref": "#/entities/FabricRoll" }, "description": "Individual physical fabric rolls/thaans." },
+    "/tenants/{tenantId}/movements/{movementId}": { "schema": { "$ref": "#/entities/InventoryMovement" }, "description": "Immutable roll movement ledger." },
+    "/tenants/{tenantId}/customers/{customerId}": { "schema": { "$ref": "#/entities/Customer" }, "description": "Customers and receivable balances." },
+    "/tenants/{tenantId}/suppliers/{supplierId}": { "schema": { "$ref": "#/entities/Supplier" }, "description": "Suppliers and payable balances." },
+    "/tenants/{tenantId}/sales/{saleId}": { "schema": { "$ref": "#/entities/Sale" }, "description": "POS sales invoices." },
+    "/tenants/{tenantId}/purchases/{purchaseId}": { "schema": { "$ref": "#/entities/Purchase" }, "description": "Purchase orders and goods receipts." },
+    "/tenants/{tenantId}/payments/{paymentId}": { "schema": { "$ref": "#/entities/Payment" }, "description": "Customer collections and supplier payments." },
+    "/tenants/{tenantId}/expenses/{expenseId}": { "schema": { "$ref": "#/entities/Expense" }, "description": "Operating expenses and non-sales income." },
+    "/tenants/{tenantId}/returns/{returnId}": { "schema": { "$ref": "#/entities/ReturnRecord" }, "description": "Sales and purchase returns." },
+    "/tenants/{tenantId}/transfers/{transferId}": { "schema": { "$ref": "#/entities/StockTransfer" }, "description": "Roll transfers between warehouses." },
+    "/tenants/{tenantId}/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "In-app notifications." },
+    "/tenants/{tenantId}/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Tenant immutable audit logs." },
+    "/tenants/{tenantId}/settings/{settingId}": { "schema": { "$ref": "#/entities/TenantSetting" }, "description": "Modular provider settings." }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FabricOS",
+  "description": "Smart Inventory. Smarter Fabric Business. Multi-tenant fabric shop and textile business management SaaS with roll/thaan-level length tracking, POS billing, ledgers, accounting, and SaaS Super Admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
