@@ -101,33 +101,57 @@ service cloud.firestore {
       return !(field in data) || (data[field] is number && data[field] >= 0);
     }
 
+    function isValidCurrency(val) {
+      return val in ['BDT', 'INR', 'PKR', 'NPR', 'LKR', 'AED', 'SAR', 'MYR', 'USD', 'GBP', 'EUR'];
+    }
+
+    function isValidLang(val) {
+      return val in ['en', 'bn', 'hi', 'ur', 'ar', 'ne', 'si'];
+    }
+
+    function isValidPaymentMethod(val) {
+      return val in ['cash', 'bkash', 'nagad', 'upi', 'razorpay', 'cashfree', 'jazzcash', 'easypaisa', 'card', 'bank', 'stripe', 'paypal', 'other'];
+    }
+
+    function isValidUnit(val) {
+      return val in ['meter', 'cm', 'mm', 'yard', 'feet', 'inch', 'piece', 'roll', 'thaan'];
+    }
+
     // -------------------------------------------------------------------------
     // Entity Validation Blueprints (no existing()/diff() inside helpers!)
     // -------------------------------------------------------------------------
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'preferredLang', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'activeTenantId', 'preferredLang', 'preferredTheme', 'tenantIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'activeTenantId', 'preferredLang', 'preferredTheme', 'tenantIds', 'lastLoginAt', 'loginCount', 'signupSource', 'signupLanguage', 'signupTimezone', 'signupCountryHint', 'authProvider', 'createdAt', 'updatedAt'])
         && data.uid == request.auth.uid
         && isStr(data.email, 3, 200)
         && isStr(data.displayName, 1, 120)
         && isOptStr(data, 'photoURL', 500)
         && isOptStr(data, 'activeTenantId', 128)
-        && data.preferredLang in ['en', 'bn']
+        && isValidLang(data.preferredLang)
         && (!( 'preferredTheme' in data ) || data.preferredTheme in ['light', 'dark'])
         && (!( 'tenantIds' in data ) || (data.tenantIds is list && data.tenantIds.size() <= 10 && (data.tenantIds.size() == 0 || data.tenantIds[0] is string)))
+        && (!( 'lastLoginAt' in data ) || data.lastLoginAt is timestamp)
+        && isOptNonNegNum(data, 'loginCount')
+        && isOptStr(data, 'signupSource', 120)
+        && isOptStr(data, 'signupLanguage', 20)
+        && isOptStr(data, 'signupTimezone', 60)
+        && isOptStr(data, 'signupCountryHint', 16)
+        && isOptStr(data, 'authProvider', 40)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidPlan(data) {
       return data.keys().hasAll(['name', 'priceBdt', 'billingCycle', 'isActive', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'nameBn', 'priceBdt', 'billingCycle', 'maxBranches', 'maxUsers', 'rollTracking', 'reportsExport', 'isActive', 'features', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'nameBn', 'priceBdt', 'billingCycle', 'maxBranches', 'maxUsers', 'rollTracking', 'reportsExport', 'isActive', 'features', 'regionalPrices', 'updatedAt'])
         && isStr(data.name, 2, 60)
         && isOptStr(data, 'nameBn', 80)
         && isNonNegNum(data.priceBdt)
         && data.billingCycle in ['monthly', 'yearly', 'custom']
         && data.isActive is bool
         && (!( 'features' in data ) || (data.features is list && data.features.size() <= 12))
+        && (!( 'regionalPrices' in data ) || data.regionalPrices is map)
         && data.updatedAt is timestamp;
     }
 
@@ -143,17 +167,90 @@ service cloud.firestore {
 
     function isValidSubscriptionPayment(data) {
       return data.keys().hasAll(['tenantId', 'tenantName', 'planId', 'amountBdt', 'method', 'status', 'submittedBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['tenantId', 'tenantName', 'planId', 'amountBdt', 'method', 'referenceNo', 'couponCode', 'status', 'submittedBy', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['tenantId', 'tenantName', 'planId', 'amountBdt', 'currency', 'amountMajor', 'gatewayFeeMajor', 'netSettlementMajor', 'invoiceNo', 'method', 'referenceNo', 'couponCode', 'gatewayVerified', 'gatewayProvider', 'status', 'refundReason', 'submittedBy', 'notes', 'createdAt', 'updatedAt'])
         && isStr(data.tenantId, 1, 128)
         && isStr(data.tenantName, 1, 140)
         && isStr(data.planId, 1, 64)
         && isNonNegNum(data.amountBdt)
-        && data.method in ['bkash', 'nagad', 'bank', 'cash', 'manual']
-        && data.status in ['pending', 'approved', 'rejected']
+        && (!( 'currency' in data ) || isValidCurrency(data.currency))
+        && isOptNonNegNum(data, 'amountMajor')
+        && isOptNonNegNum(data, 'gatewayFeeMajor')
+        && isOptNonNegNum(data, 'netSettlementMajor')
+        && isOptStr(data, 'invoiceNo', 60)
+        && (isValidPaymentMethod(data.method) || data.method in ['manual', 'sslcommerz'])
+        && (!( 'gatewayVerified' in data ) || data.gatewayVerified is bool)
+        && isOptStr(data, 'gatewayProvider', 40)
+        && data.status in ['pending', 'approved', 'rejected', 'failed', 'refunded', 'disputed']
+        && isOptStr(data, 'refundReason', 300)
         && isStr(data.submittedBy, 1, 128)
-        && isOptStr(data, 'referenceNo', 100)
+        && isOptStr(data, 'referenceNo', 120)
         && isOptStr(data, 'couponCode', 40)
         && isOptStr(data, 'notes', 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteVisit(data) {
+      return data.keys().hasAll(['sessionId', 'eventType', 'path', 'referrer', 'deviceType', 'language', 'timezone', 'countryHint', 'dateKey', 'createdAt'])
+        && data.keys().hasOnly(['sessionId', 'eventType', 'path', 'referrer', 'utmSource', 'utmMedium', 'utmCampaign', 'deviceType', 'browser', 'os', 'language', 'timezone', 'countryHint', 'screenSize', 'userUid', 'userEmail', 'dateKey', 'createdAt'])
+        && isStr(data.sessionId, 6, 80)
+        && data.eventType in ['pageview', 'features_view', 'pricing_view', 'plan_select', 'signin_click', 'signup_complete', 'demo_submit', 'contact_submit', 'trial_start', 'checkout_start']
+        && isStr(data.path, 1, 120)
+        && isStr(data.referrer, 1, 120)
+        && isOptStr(data, 'utmSource', 60)
+        && isOptStr(data, 'utmMedium', 60)
+        && isOptStr(data, 'utmCampaign', 80)
+        && data.deviceType in ['desktop', 'mobile', 'tablet']
+        && isOptStr(data, 'browser', 40)
+        && isOptStr(data, 'os', 40)
+        && isStr(data.language, 1, 20)
+        && isStr(data.timezone, 1, 60)
+        && isStr(data.countryHint, 1, 16)
+        && isOptStr(data, 'screenSize', 24)
+        && isOptStr(data, 'userUid', 128)
+        && isOptStr(data, 'userEmail', 200)
+        && isStr(data.dateKey, 8, 12)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasOnly(['enabledMarkets', 'activeGatewayProviders', 'receivingAccounts', 'maintenanceBanner', 'cmsContent', 'seoConfig', 'updatedBy', 'updatedAt'])
+        && (!( 'enabledMarkets' in data ) || data.enabledMarkets is map)
+        && (!( 'activeGatewayProviders' in data ) || (data.activeGatewayProviders is list && data.activeGatewayProviders.size() <= 20))
+        && (!( 'receivingAccounts' in data ) || data.receivingAccounts is map)
+        && isOptStr(data, 'maintenanceBanner', 300)
+        && (!( 'cmsContent' in data ) || data.cmsContent is map)
+        && (!( 'seoConfig' in data ) || data.seoConfig is map)
+        && isOptStr(data, 'updatedBy', 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['name', 'email', 'inquiryType', 'message', 'source', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'phone', 'country', 'company', 'inquiryType', 'message', 'source', 'status', 'assignedTo', 'internalNotes', 'createdAt', 'updatedAt'])
+        && isStr(data.name, 1, 120)
+        && isStr(data.email, 3, 180)
+        && isOptStr(data, 'phone', 40)
+        && isOptStr(data, 'country', 16)
+        && isOptStr(data, 'company', 140)
+        && data.inquiryType in ['demo', 'contact', 'pricing', 'enterprise']
+        && isStr(data.message, 2, 1500)
+        && isStr(data.source, 1, 80)
+        && data.status in ['new', 'contacted', 'qualified', 'demo_scheduled', 'trial_started', 'converted', 'lost']
+        && isOptStr(data, 'assignedTo', 120)
+        && isOptStr(data, 'internalNotes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformAdmin(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'isActive', 'addedBy', 'createdAt', 'updatedAt'])
+        && isStr(data.email, 3, 180)
+        && isStr(data.name, 1, 120)
+        && data.role in ['platform_owner', 'super_admin', 'finance_admin', 'support_admin', 'sales_manager', 'content_manager', 'technical_admin', 'analytics_viewer']
+        && data.isActive is bool
+        && isOptStr(data, 'addedBy', 200)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -175,17 +272,43 @@ service cloud.firestore {
 
     function isValidTenant(data) {
       return data.keys().hasAll(['name', 'businessType', 'ownerUid', 'currency', 'defaultUnit', 'defaultRollStrategy', 'planId', 'subscriptionStatus', 'isActive', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'businessType', 'ownerUid', 'ownerEmail', 'phone', 'address', 'currency', 'defaultUnit', 'defaultRollStrategy', 'vatRatePercent', 'planId', 'subscriptionStatus', 'trialEndsAt', 'isActive', 'memberCount', 'invoicePrefix', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'legalName', 'businessType', 'ownerUid', 'ownerEmail', 'countryCode', 'phone', 'address',
+          'taxRegistrationNo', 'taxRegistrationLabel', 'currency', 'billingCurrency', 'preferredLang',
+          'timezone', 'dateFormat', 'numberFormat', 'defaultUnit', 'enabledUnits', 'defaultRollStrategy',
+          'vatRatePercent', 'taxConfig', 'invoiceTemplate', 'enabledPaymentMethods', 'fiscalYearStartMonth',
+          'exchangeRates', 'privacyPolicyVersion', 'privacyConsentAt', 'deletionRequestedAt',
+          'planId', 'subscriptionStatus', 'trialEndsAt', 'isActive', 'memberCount', 'invoicePrefix',
+          'createdAt', 'updatedAt'
+        ])
         && isStr(data.name, 2, 140)
+        && isOptStr(data, 'legalName', 160)
         && isStr(data.businessType, 1, 80)
         && isStr(data.ownerUid, 1, 128)
         && isOptStr(data, 'ownerEmail', 200)
+        && isOptStr(data, 'countryCode', 10)
         && isOptStr(data, 'phone', 40)
         && isOptStr(data, 'address', 300)
-        && data.currency in ['BDT', 'INR', 'USD']
-        && data.defaultUnit in ['meter', 'yard', 'feet', 'inch', 'piece', 'roll', 'thaan']
+        && isOptStr(data, 'taxRegistrationNo', 80)
+        && isOptStr(data, 'taxRegistrationLabel', 60)
+        && isValidCurrency(data.currency)
+        && (!( 'billingCurrency' in data ) || isValidCurrency(data.billingCurrency))
+        && (!( 'preferredLang' in data ) || isValidLang(data.preferredLang))
+        && isOptStr(data, 'timezone', 60)
+        && (!( 'dateFormat' in data ) || data.dateFormat in ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'])
+        && (!( 'numberFormat' in data ) || data.numberFormat in ['en-IN', 'en-US', 'en-GB'])
+        && isValidUnit(data.defaultUnit)
+        && (!( 'enabledUnits' in data ) || (data.enabledUnits is list && data.enabledUnits.size() <= 12))
         && data.defaultRollStrategy in ['manual', 'fifo']
         && isOptNonNegNum(data, 'vatRatePercent')
+        && (!( 'taxConfig' in data ) || data.taxConfig is map)
+        && (!( 'invoiceTemplate' in data ) || data.invoiceTemplate in ['bd_vat', 'in_gst', 'pk_sales', 'np_vat', 'lk_vat', 'ae_vat', 'sa_vat', 'international'])
+        && (!( 'enabledPaymentMethods' in data ) || (data.enabledPaymentMethods is list && data.enabledPaymentMethods.size() <= 15))
+        && (!( 'fiscalYearStartMonth' in data ) || (data.fiscalYearStartMonth is number && data.fiscalYearStartMonth >= 1 && data.fiscalYearStartMonth <= 12))
+        && (!( 'exchangeRates' in data ) || (data.exchangeRates is list && data.exchangeRates.size() <= 20))
+        && isOptStr(data, 'privacyPolicyVersion', 30)
+        && isOptStr(data, 'privacyConsentAt', 40)
+        && isOptStr(data, 'deletionRequestedAt', 40)
         && isStr(data.planId, 1, 64)
         && data.subscriptionStatus in ['trial', 'active', 'expired', 'suspended']
         && isOptStr(data, 'trialEndsAt', 40)
@@ -198,13 +321,29 @@ service cloud.firestore {
 
     function isValidMember(data) {
       return data.keys().hasAll(['uid', 'email', 'name', 'role', 'isActive', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'name', 'role', 'branchId', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'role', 'branchId', 'inviteId', 'isActive', 'createdAt', 'updatedAt'])
         && isStr(data.uid, 1, 128)
         && isStr(data.email, 3, 200)
         && isStr(data.name, 1, 120)
         && data.role in ['owner', 'branch_manager', 'store_manager', 'cashier', 'sales_employee', 'inventory_manager', 'accountant', 'warehouse_manager']
         && isOptStr(data, 'branchId', 128)
+        && isOptStr(data, 'inviteId', 128)
         && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['tenantId', 'tenantName', 'email', 'name', 'role', 'status', 'invitedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['tenantId', 'tenantName', 'email', 'name', 'role', 'branchId', 'status', 'invitedBy', 'createdAt', 'updatedAt'])
+        && isStr(data.tenantId, 1, 128)
+        && isStr(data.tenantName, 1, 140)
+        && isStr(data.email, 3, 200)
+        && isStr(data.name, 1, 120)
+        && data.role in ['branch_manager', 'store_manager', 'cashier', 'sales_employee', 'inventory_manager', 'accountant', 'warehouse_manager']
+        && isOptStr(data, 'branchId', 128)
+        && data.status in ['pending', 'accepted', 'revoked']
+        && isStr(data.invitedBy, 1, 128)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -328,11 +467,14 @@ service cloud.firestore {
 
     function isValidCustomer(data) {
       return data.keys().hasAll(['name', 'phone', 'type', 'creditLimitPaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'phone', 'email', 'address', 'type', 'creditLimitPaisa', 'openingBalancePaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'phone', 'email', 'address', 'countryCode', 'taxId', 'stateCode', 'type', 'creditLimitPaisa', 'openingBalancePaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'notes', 'createdAt', 'updatedAt'])
         && isStr(data.name, 1, 140)
         && isStr(data.phone, 1, 40)
         && isOptStr(data, 'email', 200)
         && isOptStr(data, 'address', 300)
+        && isOptStr(data, 'countryCode', 10)
+        && isOptStr(data, 'taxId', 80)
+        && isOptStr(data, 'stateCode', 40)
         && data.type in ['retail', 'wholesale']
         && isNonNegNum(data.creditLimitPaisa)
         && isOptNonNegNum(data, 'openingBalancePaisa')
@@ -346,12 +488,14 @@ service cloud.firestore {
 
     function isValidSupplier(data) {
       return data.keys().hasAll(['name', 'phone', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'company', 'phone', 'email', 'address', 'taxId', 'paymentTerms', 'openingBalancePaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'company', 'phone', 'email', 'address', 'countryCode', 'currency', 'taxId', 'paymentTerms', 'openingBalancePaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'createdAt', 'updatedAt'])
         && isStr(data.name, 1, 140)
         && isOptStr(data, 'company', 140)
         && isStr(data.phone, 1, 40)
         && isOptStr(data, 'email', 200)
         && isOptStr(data, 'address', 300)
+        && isOptStr(data, 'countryCode', 10)
+        && (!( 'currency' in data ) || isValidCurrency(data.currency))
         && isOptStr(data, 'taxId', 80)
         && isOptStr(data, 'paymentTerms', 80)
         && isOptNonNegNum(data, 'openingBalancePaisa')
@@ -364,12 +508,20 @@ service cloud.firestore {
 
     function isValidSale(data) {
       return data.keys().hasAll(['invoiceNo', 'branchId', 'saleType', 'items', 'subtotalPaisa', 'totalPaisa', 'paidPaisa', 'duePaisa', 'paymentMethod', 'status', 'dateKey', 'actorUid', 'createdAt'])
-        && data.keys().hasOnly(['invoiceNo', 'idempotencyKey', 'branchId', 'customerId', 'customerName', 'saleType', 'items', 'subtotalPaisa', 'discountPaisa', 'vatPaisa', 'deliveryPaisa', 'totalPaisa', 'costTotalPaisa', 'paidPaisa', 'duePaisa', 'paymentMethod', 'status', 'dateKey', 'actorUid', 'actorName', 'notes', 'createdAt'])
+        && data.keys().hasOnly([
+          'invoiceNo', 'idempotencyKey', 'branchId', 'customerId', 'customerName', 'customerTaxId', 'placeOfSupply',
+          'saleType', 'items', 'subtotalPaisa', 'discountPaisa', 'vatPaisa', 'deliveryPaisa', 'totalPaisa',
+          'costTotalPaisa', 'paidPaisa', 'duePaisa', 'paymentMethod', 'paymentBreakdown',
+          'currency', 'invoiceTemplate', 'taxMode', 'taxComponents',
+          'status', 'dateKey', 'actorUid', 'actorName', 'notes', 'createdAt'
+        ])
         && isStr(data.invoiceNo, 1, 40)
         && isOptStr(data, 'idempotencyKey', 100)
         && isStr(data.branchId, 1, 128)
         && isOptStr(data, 'customerId', 128)
         && isOptStr(data, 'customerName', 140)
+        && isOptStr(data, 'customerTaxId', 80)
+        && isOptStr(data, 'placeOfSupply', 80)
         && data.saleType in ['retail', 'wholesale']
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
         && isNonNegNum(data.subtotalPaisa)
@@ -380,7 +532,12 @@ service cloud.firestore {
         && isOptNonNegNum(data, 'costTotalPaisa')
         && isNonNegNum(data.paidPaisa)
         && isNonNegNum(data.duePaisa)
-        && data.paymentMethod in ['cash', 'bkash', 'nagad', 'bank', 'mixed', 'due']
+        && (isValidPaymentMethod(data.paymentMethod) || data.paymentMethod in ['mixed', 'due'])
+        && (!( 'paymentBreakdown' in data ) || data.paymentBreakdown is map)
+        && (!( 'currency' in data ) || isValidCurrency(data.currency))
+        && (!( 'invoiceTemplate' in data ) || data.invoiceTemplate in ['bd_vat', 'in_gst', 'pk_sales', 'np_vat', 'lk_vat', 'ae_vat', 'sa_vat', 'international'])
+        && (!( 'taxMode' in data ) || data.taxMode in ['exclusive', 'inclusive', 'exempt'])
+        && (!( 'taxComponents' in data ) || (data.taxComponents is list && data.taxComponents.size() <= 8))
         && data.status in ['completed', 'partial_return', 'returned', 'cancelled']
         && isStr(data.dateKey, 8, 12)
         && isStr(data.actorUid, 1, 128)
@@ -391,7 +548,12 @@ service cloud.firestore {
 
     function isValidPurchase(data) {
       return data.keys().hasAll(['poNumber', 'supplierId', 'branchId', 'warehouseId', 'items', 'totalPaisa', 'paidPaisa', 'duePaisa', 'status', 'dateKey', 'actorUid', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['poNumber', 'supplierId', 'supplierName', 'branchId', 'warehouseId', 'items', 'totalPaisa', 'paidPaisa', 'duePaisa', 'status', 'dateKey', 'actorUid', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'poNumber', 'supplierId', 'supplierName', 'branchId', 'warehouseId', 'items',
+          'totalPaisa', 'paidPaisa', 'duePaisa',
+          'purchaseCurrency', 'originalTotalPaisa', 'exchangeRate', 'exchangeRateDate', 'reportingCurrency',
+          'status', 'dateKey', 'actorUid', 'notes', 'createdAt', 'updatedAt'
+        ])
         && isStr(data.poNumber, 1, 40)
         && isStr(data.supplierId, 1, 128)
         && isOptStr(data, 'supplierName', 140)
@@ -401,6 +563,11 @@ service cloud.firestore {
         && isNonNegNum(data.totalPaisa)
         && isNonNegNum(data.paidPaisa)
         && isNonNegNum(data.duePaisa)
+        && (!( 'purchaseCurrency' in data ) || isValidCurrency(data.purchaseCurrency))
+        && isOptNonNegNum(data, 'originalTotalPaisa')
+        && isOptNonNegNum(data, 'exchangeRate')
+        && isOptStr(data, 'exchangeRateDate', 20)
+        && (!( 'reportingCurrency' in data ) || isValidCurrency(data.reportingCurrency))
         && data.status in ['ordered', 'partially_received', 'received', 'returned']
         && isStr(data.dateKey, 8, 12)
         && isStr(data.actorUid, 1, 128)
@@ -411,13 +578,14 @@ service cloud.firestore {
 
     function isValidPayment(data) {
       return data.keys().hasAll(['direction', 'partyType', 'method', 'amountPaisa', 'dateKey', 'actorUid', 'createdAt'])
-        && data.keys().hasOnly(['direction', 'partyType', 'partyId', 'partyName', 'referenceId', 'method', 'amountPaisa', 'branchId', 'dateKey', 'notes', 'actorUid', 'createdAt'])
+        && data.keys().hasOnly(['direction', 'partyType', 'partyId', 'partyName', 'referenceId', 'method', 'currency', 'amountPaisa', 'branchId', 'dateKey', 'notes', 'actorUid', 'createdAt'])
         && data.direction in ['in', 'out']
         && data.partyType in ['customer', 'supplier', 'other']
         && isOptStr(data, 'partyId', 128)
         && isOptStr(data, 'partyName', 140)
         && isOptStr(data, 'referenceId', 128)
-        && data.method in ['cash', 'bkash', 'nagad', 'bank', 'other']
+        && isValidPaymentMethod(data.method)
+        && (!( 'currency' in data ) || isValidCurrency(data.currency))
         && isNonNegNum(data.amountPaisa)
         && isOptStr(data, 'branchId', 128)
         && isStr(data.dateKey, 8, 12)
@@ -433,7 +601,7 @@ service cloud.firestore {
         && isStr(data.category, 1, 80)
         && isStr(data.title, 1, 160)
         && isNonNegNum(data.amountPaisa)
-        && data.method in ['cash', 'bkash', 'nagad', 'bank', 'other']
+        && isValidPaymentMethod(data.method)
         && isOptStr(data, 'branchId', 128)
         && isStr(data.dateKey, 8, 12)
         && isOptStr(data, 'notes', 300)
@@ -525,7 +693,7 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'activeTenantId', 'preferredLang', 'preferredTheme', 'tenantIds', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'activeTenantId', 'preferredLang', 'preferredTheme', 'tenantIds', 'lastLoginAt', 'loginCount', 'signupSource', 'signupLanguage', 'signupTimezone', 'signupCountryHint', 'authProvider', 'updatedAt']);
       allow delete: if false;
     }
 
@@ -557,7 +725,7 @@ service cloud.firestore {
         && incoming().submittedBy == existing().submittedBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'gatewayFeeMajor', 'netSettlementMajor', 'invoiceNo', 'refundReason', 'updatedAt']);
       allow delete: if false;
     }
 
@@ -587,6 +755,68 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /siteVisits/{visitId} {
+      allow get: if isValidId(visitId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(visitId) && isValidSiteVisit(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'global';
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && settingId == 'global' && isAdmin() && isValidPlatformSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId) && isValidLead(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(leadId) && isAdmin() && isValidLead(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedTo', 'internalNotes', 'updatedAt']);
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    match /platformAdmins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminId) && isAdmin() && isValidPlatformAdmin(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /invites/{inviteId} {
+      allow get: if isValidId(inviteId) && isVerified() && (
+        existing().email == request.auth.token.email ||
+        canManageTeam(existing().tenantId) ||
+        isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.email == request.auth.token.email ||
+        canManageTeam(resource.data.tenantId) ||
+        isAdmin()
+      );
+      allow create: if isValidId(inviteId) && isVerified() && isValidInvite(incoming())
+        && canManageTeam(incoming().tenantId)
+        && incoming().invitedBy == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(inviteId) && isVerified() && isValidInvite(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (canManageTeam(existing().tenantId) && incoming().status == 'revoked' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (existing().status == 'pending' && existing().email == request.auth.token.email && incoming().status == 'accepted' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(inviteId) && canManageTeam(existing().tenantId);
+    }
+
     // -------------------------------------------------------------------------
     // Tenants & Isolated Multi-Tenant Subcollections
     // -------------------------------------------------------------------------
@@ -603,7 +833,15 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['planId', 'subscriptionStatus', 'trialEndsAt', 'isActive', 'updatedAt'])) ||
-          (isTenantOwner(tenantId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'businessType', 'phone', 'address', 'currency', 'defaultUnit', 'defaultRollStrategy', 'vatRatePercent', 'planId', 'memberCount', 'invoicePrefix', 'updatedAt']))
+          (isTenantOwner(tenantId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'legalName', 'businessType', 'countryCode', 'phone', 'address',
+            'taxRegistrationNo', 'taxRegistrationLabel', 'currency', 'billingCurrency',
+            'preferredLang', 'timezone', 'dateFormat', 'numberFormat', 'defaultUnit',
+            'enabledUnits', 'defaultRollStrategy', 'vatRatePercent', 'taxConfig',
+            'invoiceTemplate', 'enabledPaymentMethods', 'fiscalYearStartMonth',
+            'exchangeRates', 'deletionRequestedAt', 'planId', 'memberCount',
+            'invoicePrefix', 'updatedAt'
+          ]))
         );
       allow delete: if isValidId(tenantId) && isAdmin();
 
@@ -616,7 +854,18 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             (memberUid == request.auth.uid && incoming().role == 'owner' && isTenantCreatorAfter(tenantId)) ||
-            canManageTeam(tenantId)
+            canManageTeam(tenantId) ||
+            (
+              memberUid == request.auth.uid
+              && ('inviteId' in incoming())
+              && isValidId(incoming().inviteId)
+              && exists(/databases/$(database)/documents/invites/$(incoming().inviteId))
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.status == 'pending'
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.tenantId == tenantId
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.email == request.auth.token.email
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.role == incoming().role
+              && incoming().role != 'owner'
+            )
           );
         allow update: if isValidId(tenantId) && isValidId(memberUid) && isVerified() && isValidMember(incoming())
           && incoming().uid == existing().uid
@@ -702,7 +951,7 @@ service cloud.firestore {
           && (canSell(tenantId) || canManageFinance(tenantId)) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
         allow update: if isValidId(tenantId) && isValidId(customerId) && isVerified() && isValidCustomer(incoming())
           && (canSell(tenantId) || canManageFinance(tenantId)) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'address', 'type', 'creditLimitPaisa', 'openingBalancePaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'notes', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'address', 'countryCode', 'taxId', 'stateCode', 'type', 'creditLimitPaisa', 'openingBalancePaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'notes', 'updatedAt']);
         allow delete: if isValidId(tenantId) && isValidId(customerId) && isTenantOwner(tenantId);
       }
 
@@ -713,7 +962,7 @@ service cloud.firestore {
           && (canManageInventory(tenantId) || canManageFinance(tenantId)) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
         allow update: if isValidId(tenantId) && isValidId(supplierId) && isVerified() && isValidSupplier(incoming())
           && (canManageInventory(tenantId) || canManageFinance(tenantId)) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'company', 'phone', 'email', 'address', 'taxId', 'paymentTerms', 'openingBalancePaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'company', 'phone', 'email', 'address', 'countryCode', 'currency', 'taxId', 'paymentTerms', 'openingBalancePaisa', 'totalPurchasePaisa', 'totalPaidPaisa', 'dueBalancePaisa', 'updatedAt']);
         allow delete: if isValidId(tenantId) && isValidId(supplierId) && isTenantOwner(tenantId);
       }
 

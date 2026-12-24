@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeftRight, History, Plus, QrCode, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowLeftRight, History, Plus, Printer, QrCode, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { adjustRollLength, createFabricRoll, createStockTransfer } from '../lib/db.ts';
 import { tr } from '../lib/i18n.ts';
@@ -14,7 +14,7 @@ import {
   type UnitOfMeasure,
 } from '../lib/math.ts';
 import type { FabricRoll } from '../lib/types.ts';
-import { RollQrModal } from '../components/PrintInvoiceModal.tsx';
+import { RollLabelSheetModal, RollQrModal } from '../components/PrintInvoiceModal.tsx';
 
 export const RollsView: React.FC = () => {
   const { activeTenant, data, branchFilter, lang, permissions, refreshWorkspace, notify } = useApp();
@@ -25,6 +25,8 @@ export const RollsView: React.FC = () => {
   const [whFilter, setWhFilter] = useState('all');
   const [showAdd, setShowAdd] = useState(false);
   const [qrRoll, setQrRoll] = useState<FabricRoll | null>(null);
+  const [selectedRollIds, setSelectedRollIds] = useState<string[]>([]);
+  const [showLabelSheet, setShowLabelSheet] = useState(false);
   const [adjustRoll, setAdjustRoll] = useState<FabricRoll | null>(null);
   const [transferRoll, setTransferRoll] = useState<FabricRoll | null>(null);
   const [historyRoll, setHistoryRoll] = useState<FabricRoll | null>(null);
@@ -240,15 +242,27 @@ export const RollsView: React.FC = () => {
           </select>
         </div>
 
-        {permissions.canManageInventory && (
-          <button
-            onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] text-white text-sm font-medium hover:bg-[#1E40AF] whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Add New Roll
-          </button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {selectedRollIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowLabelSheet(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F1E36] dark:bg-slate-800 text-white text-xs font-medium hover:opacity-90 whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print Labels ({selectedRollIds.length})
+            </button>
+          )}
+          {permissions.canManageInventory && (
+            <button
+              onClick={openAddModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] text-white text-sm font-medium hover:bg-[#1E40AF] whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              Add New Roll
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Rolls Table */}
@@ -256,6 +270,21 @@ export const RollsView: React.FC = () => {
         <table className="w-full text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-slate-500">
             <tr>
+              <th className="w-10 px-3 py-3 text-center">
+                <input
+                  type="checkbox"
+                  aria-label="Select all filtered rolls"
+                  checked={filtered.length > 0 && filtered.every((r) => selectedRollIds.includes(r.id))}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedRollIds(filtered.map((r) => r.id));
+                    } else {
+                      setSelectedRollIds([]);
+                    }
+                  }}
+                  className="rounded border-slate-300 dark:border-slate-600"
+                />
+              </th>
               <th className="px-4 py-3 text-left font-medium">Roll ID</th>
               <th className="px-4 py-3 text-left font-medium">Fabric & Color</th>
               <th className="px-4 py-3 text-left font-medium">Warehouse</th>
@@ -274,7 +303,20 @@ export const RollsView: React.FC = () => {
               const whName = data.warehouses.find((w) => w.id === r.warehouseId)?.name || 'Warehouse';
               const valPaisa = computeLineTotalPaisa(r.remainingLengthScaled, r.costPerMPaisa);
               return (
-                <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <tr key={r.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 ${selectedRollIds.includes(r.id) ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''}`}>
+                  <td className="px-3 py-3 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${r.rollCode}`}
+                      checked={selectedRollIds.includes(r.id)}
+                      onChange={(e) => {
+                        setSelectedRollIds((prev) =>
+                          e.target.checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
+                        );
+                      }}
+                      className="rounded border-slate-300 dark:border-slate-600"
+                    />
+                  </td>
                   <td className="px-4 py-3 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                     {r.rollCode}
                   </td>
@@ -354,7 +396,7 @@ export const RollsView: React.FC = () => {
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-slate-500">
+                <td colSpan={9} className="px-4 py-10 text-center text-slate-500">
                   No rolls match your filter. Add a roll directly or receive a purchase order to auto-generate roll IDs.
                 </td>
               </tr>
@@ -536,6 +578,16 @@ export const RollsView: React.FC = () => {
           currency={currency}
           lang={lang}
           onClose={() => setQrRoll(null)}
+        />
+      )}
+
+      {showLabelSheet && (
+        <RollLabelSheetModal
+          rolls={data.rolls.filter((r) => selectedRollIds.includes(r.id))}
+          tenantName={activeTenant?.name || 'FabricOS'}
+          currency={currency}
+          lang={lang}
+          onClose={() => setShowLabelSheet(false)}
         />
       )}
     </div>

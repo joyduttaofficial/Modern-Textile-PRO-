@@ -1,4 +1,6 @@
 import type { CurrencyCode, Lang, UnitOfMeasure } from './math.ts';
+import type { CountryCode, InvoiceTemplateId, PaymentMethodId } from './countries.ts';
+import type { TaxBreakdownComponent, TaxRuleConfig } from './taxEngine.ts';
 
 export type TenantRole =
   | 'owner'
@@ -117,6 +119,13 @@ export interface UserProfile {
   preferredLang: Lang;
   preferredTheme?: 'light' | 'dark';
   tenantIds?: string[];
+  lastLoginAt?: unknown;
+  loginCount?: number;
+  signupSource?: string;
+  signupLanguage?: string;
+  signupTimezone?: string;
+  signupCountryHint?: string;
+  authProvider?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -133,6 +142,7 @@ export interface SubscriptionPlan {
   reportsExport: boolean;
   isActive: boolean;
   features: string[];
+  regionalPrices?: Partial<Record<CurrencyCode, number>>;
   updatedAt?: unknown;
 }
 
@@ -208,12 +218,156 @@ export interface SubscriptionPayment {
   tenantName: string;
   planId: string;
   amountBdt: number;
-  method: 'bkash' | 'nagad' | 'bank' | 'cash' | 'manual';
+  currency?: CurrencyCode;
+  amountMajor?: number;
+  gatewayFeeMajor?: number;
+  netSettlementMajor?: number;
+  invoiceNo?: string;
+  method: PaymentMethodId | 'manual' | 'sslcommerz';
   referenceNo?: string;
   couponCode?: string;
-  status: 'pending' | 'approved' | 'rejected';
+  gatewayVerified?: boolean;
+  gatewayProvider?: string;
+  status: 'pending' | 'approved' | 'rejected' | 'failed' | 'refunded' | 'disputed';
+  refundReason?: string;
   submittedBy: string;
   notes?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type VisitorEventType =
+  | 'pageview'
+  | 'features_view'
+  | 'pricing_view'
+  | 'plan_select'
+  | 'signin_click'
+  | 'signup_complete'
+  | 'demo_submit'
+  | 'contact_submit'
+  | 'trial_start'
+  | 'checkout_start';
+
+export interface SiteVisit {
+  id: string;
+  sessionId: string;
+  eventType: VisitorEventType;
+  path: string;
+  referrer: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  deviceType: 'desktop' | 'mobile' | 'tablet';
+  browser?: string;
+  os?: string;
+  language: string;
+  timezone: string;
+  countryHint: string;
+  screenSize?: string;
+  userUid?: string;
+  userEmail?: string;
+  dateKey: string;
+  createdAt?: unknown;
+}
+
+export interface ReceivingAccountsConfig {
+  bkashNumber?: string;
+  bkashInstructions?: string;
+  nagadNumber?: string;
+  upiId?: string;
+  jazzcashNumber?: string;
+  easypaisaNumber?: string;
+  bankName?: string;
+  bankAccountName?: string;
+  bankAccountNo?: string;
+  bankRoutingOrSwift?: string;
+  supportEmail?: string;
+  supportWhatsapp?: string;
+}
+
+export interface CmsFaqItem {
+  q: string;
+  a: string;
+}
+
+export interface PlatformCmsContent {
+  heroEyebrow?: string;
+  heroHeadline?: string;
+  heroSubheadline?: string;
+  primaryCtaLabel?: string;
+  secondaryCtaLabel?: string;
+  aboutHeadline?: string;
+  aboutBody?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  contactAddress?: string;
+  footerNote?: string;
+  faqs?: CmsFaqItem[];
+}
+
+export interface PlatformSeoConfig {
+  title?: string;
+  description?: string;
+  keywords?: string;
+  canonicalUrl?: string;
+  ogImageUrl?: string;
+}
+
+export interface PlatformSettings {
+  id: string;
+  enabledMarkets?: Record<string, boolean>;
+  activeGatewayProviders?: string[];
+  receivingAccounts?: ReceivingAccountsConfig;
+  maintenanceBanner?: string;
+  cmsContent?: PlatformCmsContent;
+  seoConfig?: PlatformSeoConfig;
+  updatedBy?: string;
+  updatedAt?: unknown;
+}
+
+export type LeadStatus =
+  | 'new'
+  | 'contacted'
+  | 'qualified'
+  | 'demo_scheduled'
+  | 'trial_started'
+  | 'converted'
+  | 'lost';
+
+export interface LeadRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  country?: string;
+  company?: string;
+  inquiryType: 'demo' | 'contact' | 'pricing' | 'enterprise';
+  message: string;
+  source: string;
+  status: LeadStatus;
+  assignedTo?: string;
+  internalNotes?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type PlatformAdminRole =
+  | 'platform_owner'
+  | 'super_admin'
+  | 'finance_admin'
+  | 'support_admin'
+  | 'sales_manager'
+  | 'content_manager'
+  | 'technical_admin'
+  | 'analytics_viewer';
+
+export interface PlatformAdminMember {
+  id: string;
+  email: string;
+  name: string;
+  role: PlatformAdminRole;
+  isActive: boolean;
+  addedBy?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -232,18 +386,44 @@ export interface SupportTicket {
   updatedAt?: unknown;
 }
 
+export interface ExchangeRateEntry {
+  currency: CurrencyCode;
+  rateToBase: number; // 1 unit of foreign currency = X units of tenant base currency
+  effectiveDate: string; // YYYY-MM-DD
+  source: 'manual' | 'reference';
+  updatedAtIso: string;
+}
+
 export interface Tenant {
   id: string;
   name: string;
+  legalName?: string;
   businessType: string;
   ownerUid: string;
   ownerEmail?: string;
+  countryCode?: CountryCode;
   phone?: string;
   address?: string;
+  taxRegistrationNo?: string;
+  taxRegistrationLabel?: string;
   currency: CurrencyCode;
+  billingCurrency?: CurrencyCode;
+  preferredLang?: Lang;
+  timezone?: string;
+  dateFormat?: 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD';
+  numberFormat?: 'en-IN' | 'en-US' | 'en-GB';
   defaultUnit: UnitOfMeasure;
+  enabledUnits?: UnitOfMeasure[];
   defaultRollStrategy: 'manual' | 'fifo';
   vatRatePercent?: number;
+  taxConfig?: TaxRuleConfig;
+  invoiceTemplate?: InvoiceTemplateId;
+  enabledPaymentMethods?: PaymentMethodId[];
+  fiscalYearStartMonth?: number;
+  exchangeRates?: ExchangeRateEntry[];
+  privacyPolicyVersion?: string;
+  privacyConsentAt?: string;
+  deletionRequestedAt?: string;
   planId: string;
   subscriptionStatus: 'trial' | 'active' | 'expired' | 'suspended';
   trialEndsAt?: string;
@@ -261,9 +441,43 @@ export interface TenantMember {
   name: string;
   role: TenantRole;
   branchId?: string;
+  inviteId?: string;
   isActive: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface TeamInvite {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  email: string;
+  name: string;
+  role: Exclude<TenantRole, 'owner'>;
+  branchId?: string;
+  status: 'pending' | 'accepted' | 'revoked';
+  invitedBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type PaymentBreakdown = Partial<Record<PaymentMethodId, number>>;
+
+export type CheckoutPaymentMethod = PaymentMethodId | 'mixed' | 'due';
+
+export interface HeldCart {
+  id: string;
+  label: string;
+  saleType: 'retail' | 'wholesale';
+  customerId: string;
+  customerName: string;
+  items: SaleLineItem[];
+  discountInput: string;
+  deliveryInput: string;
+  vatRate: string;
+  paymentMethod: CheckoutPaymentMethod;
+  notes: string;
+  createdAtIso: string;
 }
 
 export interface Branch {
@@ -385,6 +599,9 @@ export interface Customer {
   phone: string;
   email?: string;
   address?: string;
+  countryCode?: CountryCode;
+  taxId?: string;
+  stateCode?: string;
   type: 'retail' | 'wholesale';
   creditLimitPaisa: number;
   openingBalancePaisa?: number;
@@ -403,6 +620,8 @@ export interface Supplier {
   phone: string;
   email?: string;
   address?: string;
+  countryCode?: CountryCode;
+  currency?: CurrencyCode;
   taxId?: string;
   paymentTerms?: string;
   openingBalancePaisa?: number;
@@ -445,7 +664,14 @@ export interface Sale {
   costTotalPaisa?: number;
   paidPaisa: number;
   duePaisa: number;
-  paymentMethod: 'cash' | 'bkash' | 'nagad' | 'bank' | 'mixed' | 'due';
+  paymentMethod: CheckoutPaymentMethod;
+  paymentBreakdown?: PaymentBreakdown;
+  currency?: CurrencyCode;
+  invoiceTemplate?: InvoiceTemplateId;
+  taxMode?: 'exclusive' | 'inclusive' | 'exempt';
+  taxComponents?: TaxBreakdownComponent[];
+  customerTaxId?: string;
+  placeOfSupply?: string;
   status: 'completed' | 'partial_return' | 'returned' | 'cancelled';
   dateKey: string;
   actorUid: string;
@@ -477,6 +703,11 @@ export interface Purchase {
   totalPaisa: number;
   paidPaisa: number;
   duePaisa: number;
+  purchaseCurrency?: CurrencyCode;
+  originalTotalPaisa?: number;
+  exchangeRate?: number;
+  exchangeRateDate?: string;
+  reportingCurrency?: CurrencyCode;
   status: 'ordered' | 'partially_received' | 'received' | 'returned';
   dateKey: string;
   actorUid: string;
@@ -492,8 +723,9 @@ export interface Payment {
   partyId?: string;
   partyName?: string;
   referenceId?: string;
-  method: 'cash' | 'bkash' | 'nagad' | 'bank' | 'other';
+  method: PaymentMethodId;
   amountPaisa: number;
+  currency?: CurrencyCode;
   branchId?: string;
   dateKey: string;
   notes?: string;
@@ -507,7 +739,7 @@ export interface Expense {
   category: string;
   title: string;
   amountPaisa: number;
-  method: 'cash' | 'bkash' | 'nagad' | 'bank' | 'other';
+  method: PaymentMethodId;
   branchId?: string;
   dateKey: string;
   notes?: string;
@@ -586,7 +818,10 @@ export interface OfflineQueuedSale {
     vatPaisa: number;
     deliveryPaisa: number;
     paidPaisa: number;
-    paymentMethod: 'cash' | 'bkash' | 'nagad' | 'bank' | 'mixed' | 'due';
+    paymentMethod: CheckoutPaymentMethod;
+    paymentBreakdown?: PaymentBreakdown;
+    taxMode?: 'exclusive' | 'inclusive' | 'exempt';
+    taxComponents?: TaxBreakdownComponent[];
     notes?: string;
   };
 }

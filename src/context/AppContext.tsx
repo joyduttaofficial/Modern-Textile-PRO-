@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, logOut, signInWithGoogle, SUPER_ADMIN_EMAIL, testConnection } from '../lib/firebase.ts';
 import {
+  acceptPendingInvitesForUser,
   completeSaleTransaction,
   loadPlans,
   loadUserTenants,
@@ -17,7 +18,9 @@ import {
   saveCatalogSnapshot,
   updateOfflineSale,
 } from '../lib/offlineQueue.ts';
-import { generateSafeId, type Lang } from '../lib/math.ts';
+import { generateSafeId, isRtlLang, type Lang } from '../lib/math.ts';
+import { getLangMeta, SUPPORTED_LANGUAGES } from '../lib/i18n.ts';
+import { resolveTenantCountry, type CountryConfig } from '../lib/countries.ts';
 import {
   DEFAULT_PLANS,
   ROLE_PERMISSIONS,
@@ -69,6 +72,8 @@ interface AppContextValue {
   setSection: (s: NavSection) => void;
   lang: Lang;
   setLang: (l: Lang) => void;
+  isRtl: boolean;
+  countryConfig: CountryConfig;
   theme: 'light' | 'dark';
   setTheme: (t: 'light' | 'dark') => void;
   branchFilter: string;
@@ -126,7 +131,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Apply theme & lang attributes on <html>
+  // Apply theme, lang, html lang, and RTL dir attributes on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -134,8 +139,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       root.classList.remove('dark');
     }
+    const meta = getLangMeta(lang);
     root.setAttribute('data-lang', lang);
+    root.setAttribute('lang', meta.htmlLang);
+    root.setAttribute('dir', meta.dir);
   }, [theme, lang]);
+
+  // Honor initial ?lang= query param before sign-in
+  useEffect(() => {
+    const urlLang = new URLSearchParams(window.location.search).get('lang');
+    if (urlLang && SUPPORTED_LANGUAGES.some((l) => l.code === urlLang)) {
+      setLangState(urlLang as Lang);
+    }
+  }, []);
 
   // Startup connection check
   useEffect(() => {
@@ -222,17 +238,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           user.displayName || user.email?.split('@')[0] || 'Owner',
           user.photoURL || ''
         );
-        setProfile(p);
-        if (p.preferredLang) setLangState(p.preferredLang);
-        if (p.preferredTheme) setThemeState(p.preferredTheme);
+
+        // Auto-join any pending team invites matching this Google email or ?invite= link
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlInviteId = urlParams.get('invite');
+        const joinedIds = await acceptPendingInvitesForUser(p, urlInviteId);
+        let activeProfile = p;
+        if (joinedIds.length > 0) {
+          activeProfile = {
+            ...p,
+            tenantIds: Array.from(new Set([...(p.tenantIds || []), ...joinedIds])),
+            activeTenantId: joinedIds[0],
+          };
+          if (urlInviteId) {
+            urlParams.delete('invite');
+            const qs = urlParams.toString();
+            window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+          }
+          notify(`Joined ${joinedIds.length} invited shop workspace(s)!`, 'success');
+        }
+
+        setProfile(activeProfile);
+        if (activeProfile.preferredLang) setLangState(activeProfile.preferredLang);
+        if (activeProfile.preferredTheme) setThemeState(activeProfile.preferredTheme);
         const [tenantList, livePlans] = await Promise.all([
-          loadUserTenants(p),
+          loadUserTenants(activeProfile),
           loadPlans().catch(() => DEFAULT_PLANS),
         ]);
         setPlans(livePlans.length ? livePlans : DEFAULT_PLANS);
         setTenants(tenantList);
         const initialTenant =
-          tenantList.find((t) => t.id === p.activeTenantId) || tenantList[0] || null;
+          tenantList.find((t) => t.id === activeProfile.activeTenantId) || tenantList[0] || null;
         setActiveTenant(initialTenant);
         if (initialTenant) {
           setLoadingData(true);
@@ -377,6 +413,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSection,
     lang,
     setLang,
+    isRtl: isRtlLang(lang),
+    countryConfig: resolveTenantCountry(activeTenant),
     theme,
     setTheme,
     branchFilter,

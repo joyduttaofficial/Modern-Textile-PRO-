@@ -2,8 +2,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Devanagari", "Noto Sans Arabic", "Noto Sans Sinhala", ui-sans-serif, system-ui, sans-serif;
   --font-bn: "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-devanagari: "Noto Sans Devanagari", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: "Noto Sans Arabic", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sinhala: "Noto Sans Sinhala", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-navy-950: #091322;
@@ -25,6 +28,30 @@
   html[data-lang="bn"],
   html[data-lang="bn"] body {
     font-family: var(--font-bn);
+  }
+
+  html[data-lang="hi"],
+  html[data-lang="hi"] body,
+  html[data-lang="ne"],
+  html[data-lang="ne"] body {
+    font-family: var(--font-devanagari);
+  }
+
+  html[data-lang="ur"],
+  html[data-lang="ur"] body,
+  html[data-lang="ar"],
+  html[data-lang="ar"] body {
+    font-family: var(--font-arabic);
+  }
+
+  html[data-lang="si"],
+  html[data-lang="si"] body {
+    font-family: var(--font-sinhala);
+  }
+
+  html[dir="rtl"] .font-mono {
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   .tabular-nums {
@@ -90,6 +117,45 @@
 
 .print-only {
   display: none;
+}
+
+@keyframes fabricos-scan {
+  0% {
+    transform: translateY(0%);
+    opacity: 0.4;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0.4;
+  }
+}
+
+.fabricos-scan-line {
+  animation: fabricos-scan 2s ease-in-out infinite alternate;
+}
+
+/* Clean fit for html5-qrcode live video inside our custom viewfinder */
+#fabricos-qr-reader {
+  border: none !important;
+  background: #020617;
+}
+
+#fabricos-qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 0.75rem;
+}
+
+#fabricos-qr-reader__dashboard,
+#fabricos-qr-reader__scan_region img {
+  display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

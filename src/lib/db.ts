@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   query,
   runTransaction,
@@ -15,6 +16,7 @@ import {
   arrayUnion,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase.ts';
+import { captureVisitorTelemetry, getAnalyticsConsent, getSavedSignupSource } from './analytics.ts';
 import {
   computeLineTotalPaisa,
   computeRollStatus,
@@ -30,13 +32,21 @@ import {
   SWATCH_IMAGES,
   type AuditLog,
   type Branch,
+  type CheckoutPaymentMethod,
   type Coupon,
   type Customer,
+  type ExchangeRateEntry,
   type Expense,
   type FabricRoll,
   type InventoryMovement,
+  type LeadRecord,
+  type LeadStatus,
   type NotificationItem,
   type Payment,
+  type PaymentBreakdown,
+  type PlatformAdminMember,
+  type PlatformAdminRole,
+  type PlatformSettings,
   type Product,
   type ProductVariant,
   type Purchase,
@@ -44,17 +54,21 @@ import {
   type ReturnRecord,
   type Sale,
   type SaleLineItem,
+  type SiteVisit,
   type StockTransfer,
   type SubscriptionPayment,
   type SubscriptionPlan,
   type Supplier,
   type SupportTicket,
+  type TeamInvite,
   type Tenant,
   type TenantMember,
   type TenantRole,
   type UserProfile,
   type Warehouse,
 } from './types.ts';
+import type { CountryCode, InvoiceTemplateId, PaymentMethodId } from './countries.ts';
+import type { TaxBreakdownComponent, TaxRuleConfig } from './taxEngine.ts';
 
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -76,6 +90,43 @@ function actorMeta() {
 // -----------------------------------------------------------------------------
 // User Profile
 // -----------------------------------------------------------------------------
+export async function recordSiteVisit(
+  eventType: SiteVisit['eventType'],
+  options?: { path?: string; userUid?: string; userEmail?: string; force?: boolean }
+): Promise<void> {
+  // Respect explicit analytics opt-out for anonymous browsing telemetry
+  if (!options?.force && getAnalyticsConsent() === 'declined') return;
+  const visitId = generateSafeId('vis');
+  try {
+    const t = captureVisitorTelemetry(eventType, options?.path);
+    await setDoc(
+      doc(db, 'siteVisits', visitId),
+      stripUndefined({
+        sessionId: t.sessionId,
+        eventType: t.eventType,
+        path: t.path,
+        referrer: t.referrer,
+        utmSource: t.utmSource || '',
+        utmMedium: t.utmMedium || '',
+        utmCampaign: t.utmCampaign || '',
+        deviceType: t.deviceType,
+        browser: t.browser,
+        os: t.os,
+        language: t.language,
+        timezone: t.timezone,
+        countryHint: t.countryHint,
+        screenSize: t.screenSize,
+        userUid: options?.userUid || undefined,
+        userEmail: options?.userEmail || undefined,
+        dateKey: todayDateKey(),
+        createdAt: serverTimestamp(),
+      })
+    );
+  } catch {
+    // Non-blocking telemetry: never interrupt browsing or checkout
+  }
+}
+
 export async function syncUserProfile(
   uid: string,
   email: string,
@@ -86,7 +137,10 @@ export async function syncUserProfile(
   try {
     const ref = doc(db, 'users', uid);
     const snap = await getDoc(ref);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const t = captureVisitorTelemetry('signup_complete');
     if (!snap.exists()) {
+      const signupSource = getSavedSignupSource();
       const payload = stripUndefined({
         uid,
         email,
@@ -95,10 +149,28 @@ export async function syncUserProfile(
         preferredLang: 'en' as Lang,
         preferredTheme: 'light' as const,
         tenantIds: [],
+        loginCount: 1,
+        signupSource,
+        signupLanguage: t.language,
+        signupTimezone: tz.slice(0, 60),
+        signupCountryHint: t.countryHint,
+        authProvider: 'google.com',
+        lastLoginAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
       await setDoc(ref, payload);
+      // Record signup conversion & platform audit trail (non-blocking)
+      recordSiteVisit('signup_complete', { path: '/signup', userUid: uid, userEmail: email }).catch(() => {});
+      setDoc(doc(db, 'platformAuditLogs', generateSafeId('plog')), {
+        action: 'USER_SIGNUP',
+        entityType: 'user',
+        entityId: uid,
+        summary: `New user signed up: ${email} (source: ${signupSource}, ${t.countryHint})`.slice(0, 400),
+        actorUid: uid,
+        actorName: displayName || email.split('@')[0] || 'User',
+        createdAt: serverTimestamp(),
+      }).catch(() => {});
       return {
         uid,
         email,
@@ -107,9 +179,30 @@ export async function syncUserProfile(
         preferredLang: 'en',
         preferredTheme: 'light',
         tenantIds: [],
+        loginCount: 1,
+        signupSource,
+        signupLanguage: t.language,
+        signupTimezone: tz.slice(0, 60),
+        signupCountryHint: t.countryHint,
+        authProvider: 'google.com',
       };
     }
-    return snap.data() as UserProfile;
+    const existing = snap.data() as UserProfile;
+    // Update lastLoginAt & loginCount once per session
+    try {
+      const loginFlag = `fabricos_login_ping_${uid}`;
+      if (!sessionStorage.getItem(loginFlag)) {
+        sessionStorage.setItem(loginFlag, '1');
+        updateDoc(ref, {
+          lastLoginAt: serverTimestamp(),
+          loginCount: increment(1),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    } catch {
+      // Ignore sessionStorage errors
+    }
+    return existing;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -161,14 +254,28 @@ export async function loadUserTenants(profile: UserProfile): Promise<Tenant[]> {
 
 export async function createTenantWorkspace(params: {
   name: string;
+  legalName?: string;
   businessType: string;
   branchName: string;
+  countryCode?: CountryCode;
   phone: string;
   address: string;
+  taxRegistrationNo?: string;
+  taxRegistrationLabel?: string;
   currency: CurrencyCode;
+  billingCurrency?: CurrencyCode;
+  preferredLang?: Lang;
+  timezone?: string;
+  dateFormat?: 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD';
+  numberFormat?: 'en-IN' | 'en-US' | 'en-GB';
   defaultUnit: UnitOfMeasure;
+  enabledUnits?: UnitOfMeasure[];
   defaultRollStrategy: 'manual' | 'fifo';
   vatRatePercent: number;
+  taxConfig?: TaxRuleConfig;
+  invoiceTemplate?: InvoiceTemplateId;
+  enabledPaymentMethods?: PaymentMethodId[];
+  fiscalYearStartMonth?: number;
   planId: string;
 }): Promise<Tenant> {
   const actor = actorMeta();
@@ -178,17 +285,33 @@ export async function createTenantWorkspace(params: {
   const trialEnd = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
   try {
     const batch = writeBatch(db);
-    const tenantData = {
+    const tenantData = stripUndefined({
       name: params.name.trim(),
+      legalName: params.legalName?.trim() || params.name.trim(),
       businessType: params.businessType.trim(),
       ownerUid: actor.uid,
       ownerEmail: actor.email,
+      countryCode: params.countryCode || 'BD',
       phone: params.phone.trim(),
       address: params.address.trim(),
+      taxRegistrationNo: params.taxRegistrationNo?.trim() || '',
+      taxRegistrationLabel: params.taxRegistrationLabel || 'Tax ID',
       currency: params.currency,
+      billingCurrency: params.billingCurrency || params.currency,
+      preferredLang: params.preferredLang || 'en',
+      timezone: params.timezone || 'Asia/Dhaka',
+      dateFormat: params.dateFormat || 'DD/MM/YYYY',
+      numberFormat: params.numberFormat || 'en-IN',
       defaultUnit: params.defaultUnit,
+      enabledUnits: params.enabledUnits,
       defaultRollStrategy: params.defaultRollStrategy,
       vatRatePercent: params.vatRatePercent || 0,
+      taxConfig: params.taxConfig,
+      invoiceTemplate: params.invoiceTemplate || 'international',
+      enabledPaymentMethods: params.enabledPaymentMethods,
+      fiscalYearStartMonth: params.fiscalYearStartMonth || 1,
+      privacyPolicyVersion: '2026-12',
+      privacyConsentAt: new Date().toISOString(),
       planId: params.planId || 'professional',
       subscriptionStatus: 'trial' as const,
       trialEndsAt: trialEnd,
@@ -197,7 +320,7 @@ export async function createTenantWorkspace(params: {
       invoicePrefix: 'INV',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    };
+    });
     batch.set(doc(db, 'tenants', tenantId), tenantData);
     batch.set(doc(db, 'tenants', tenantId, 'members', actor.uid), {
       uid: actor.uid,
@@ -234,7 +357,7 @@ export async function createTenantWorkspace(params: {
       updatedAt: serverTimestamp(),
     });
     await batch.commit();
-    return { id: tenantId, ...tenantData };
+    return { id: tenantId, ...(tenantData as unknown as Omit<Tenant, 'id'>) };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `tenants/${tenantId}`);
   }
@@ -620,7 +743,14 @@ export async function completeSaleTransaction(params: {
   vatPaisa: number;
   deliveryPaisa: number;
   paidPaisa: number;
-  paymentMethod: 'cash' | 'bkash' | 'nagad' | 'bank' | 'mixed' | 'due';
+  paymentMethod: CheckoutPaymentMethod;
+  paymentBreakdown?: PaymentBreakdown;
+  currency?: CurrencyCode;
+  invoiceTemplate?: InvoiceTemplateId;
+  taxMode?: 'exclusive' | 'inclusive' | 'exempt';
+  taxComponents?: TaxBreakdownComponent[];
+  customerTaxId?: string;
+  placeOfSupply?: string;
   notes?: string;
   idempotencyKey?: string;
 }): Promise<Sale> {
@@ -740,6 +870,13 @@ export async function completeSaleTransaction(params: {
         paidPaisa,
         duePaisa,
         paymentMethod: params.paymentMethod,
+        paymentBreakdown: params.paymentMethod === 'mixed' && params.paymentBreakdown ? params.paymentBreakdown : undefined,
+        currency: params.currency,
+        invoiceTemplate: params.invoiceTemplate,
+        taxMode: params.taxMode,
+        taxComponents: params.taxComponents,
+        customerTaxId: params.customerTaxId || undefined,
+        placeOfSupply: params.placeOfSupply || undefined,
         status: 'completed',
         dateKey,
         actorUid: actor.uid,
@@ -749,20 +886,47 @@ export async function completeSaleTransaction(params: {
       }));
 
       if (paidPaisa > 0) {
-        tx.set(doc(db, 'tenants', params.tenantId, 'payments', generateSafeId('pay')), {
-          direction: 'in',
-          partyType: params.customerId ? 'customer' : 'other',
-          partyId: params.customerId || '',
-          partyName: params.customerName || 'Walk-in Customer',
-          referenceId: saleId,
-          method: params.paymentMethod === 'mixed' || params.paymentMethod === 'due' ? 'cash' : params.paymentMethod,
-          amountPaisa: paidPaisa,
-          branchId: params.branchId,
-          dateKey,
-          notes: `Payment for ${invoiceNo}`,
-          actorUid: actor.uid,
-          createdAt: serverTimestamp(),
-        });
+        const splitEntries =
+          params.paymentMethod === 'mixed' && params.paymentBreakdown
+            ? (Object.entries(params.paymentBreakdown) as Array<[PaymentMethodId, number | undefined]>)
+                .filter(([, amt]) => (amt || 0) > 0)
+            : [];
+
+        if (splitEntries.length > 0) {
+          for (const [method, amt] of splitEntries) {
+            tx.set(doc(db, 'tenants', params.tenantId, 'payments', generateSafeId('pay')), {
+              direction: 'in',
+              partyType: params.customerId ? 'customer' : 'other',
+              partyId: params.customerId || '',
+              partyName: params.customerName || 'Walk-in Customer',
+              referenceId: saleId,
+              method,
+              amountPaisa: Math.round(amt || 0),
+              currency: params.currency || 'BDT',
+              branchId: params.branchId,
+              dateKey,
+              notes: `Split (${method}) for ${invoiceNo}`,
+              actorUid: actor.uid,
+              createdAt: serverTimestamp(),
+            });
+          }
+        } else {
+          tx.set(doc(db, 'tenants', params.tenantId, 'payments', generateSafeId('pay')), {
+            direction: 'in',
+            partyType: params.customerId ? 'customer' : 'other',
+            partyId: params.customerId || '',
+            partyName: params.customerName || 'Walk-in Customer',
+            referenceId: saleId,
+            method: params.paymentMethod === 'mixed' || params.paymentMethod === 'due' ? 'cash' : params.paymentMethod,
+            amountPaisa: paidPaisa,
+            currency: params.currency || 'BDT',
+            branchId: params.branchId,
+            dateKey,
+            notes: `Payment for ${invoiceNo}`,
+            actorUid: actor.uid,
+            createdAt: serverTimestamp(),
+          });
+        }
       }
 
       if (params.customerId && customerData) {
@@ -801,6 +965,7 @@ export async function completeSaleTransaction(params: {
       paidPaisa,
       duePaisa,
       paymentMethod: params.paymentMethod,
+      paymentBreakdown: params.paymentMethod === 'mixed' && params.paymentBreakdown ? params.paymentBreakdown : undefined,
       status: 'completed',
       dateKey,
       actorUid: actor.uid,
@@ -875,7 +1040,8 @@ export async function recordPartyPayment(params: {
   partyId: string;
   partyName: string;
   amountPaisa: number;
-  method: 'cash' | 'bkash' | 'nagad' | 'bank' | 'other';
+  method: PaymentMethodId;
+  currency?: CurrencyCode;
   branchId?: string;
   notes?: string;
 }): Promise<void> {
@@ -893,20 +1059,21 @@ export async function recordPartyPayment(params: {
         dueBalancePaisa: d.dueBalancePaisa - params.amountPaisa,
         updatedAt: serverTimestamp(),
       });
-      tx.set(doc(db, 'tenants', params.tenantId, 'payments', payId), {
+      tx.set(doc(db, 'tenants', params.tenantId, 'payments', payId), stripUndefined({
         direction: params.partyType === 'customer' ? 'in' : 'out',
         partyType: params.partyType,
         partyId: params.partyId,
         partyName: params.partyName,
         referenceId: params.partyId,
         method: params.method,
+        currency: params.currency,
         amountPaisa: params.amountPaisa,
         branchId: params.branchId || '',
         dateKey: todayDateKey(),
         notes: (params.notes || '').slice(0, 300),
         actorUid: actor.uid,
         createdAt: serverTimestamp(),
-      });
+      }));
     });
     await writeAudit(
       params.tenantId,
@@ -933,6 +1100,11 @@ export async function createAndReceivePurchase(params: {
   paidPaisa: number;
   receiveNow: boolean;
   existingRollCount: number;
+  purchaseCurrency?: CurrencyCode;
+  originalTotalPaisa?: number;
+  exchangeRate?: number;
+  exchangeRateDate?: string;
+  reportingCurrency?: CurrencyCode;
   notes?: string;
 }): Promise<string> {
   const actor = actorMeta();
@@ -948,7 +1120,7 @@ export async function createAndReceivePurchase(params: {
       const supSnap = await tx.get(supRef);
       const sup = supSnap.exists() ? (supSnap.data() as Supplier) : null;
 
-      tx.set(doc(db, 'tenants', params.tenantId, 'purchases', poId), {
+      tx.set(doc(db, 'tenants', params.tenantId, 'purchases', poId), stripUndefined({
         poNumber,
         supplierId: params.supplierId,
         supplierName: params.supplierName,
@@ -961,13 +1133,18 @@ export async function createAndReceivePurchase(params: {
         totalPaisa,
         paidPaisa: params.paidPaisa,
         duePaisa,
+        purchaseCurrency: params.purchaseCurrency,
+        originalTotalPaisa: params.originalTotalPaisa,
+        exchangeRate: params.exchangeRate,
+        exchangeRateDate: params.exchangeRateDate,
+        reportingCurrency: params.reportingCurrency,
         status: params.receiveNow ? 'received' : 'ordered',
         dateKey,
         actorUid: actor.uid,
         notes: (params.notes || '').slice(0, 400),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      }));
 
       if (params.receiveNow) {
         let rollSeq = params.existingRollCount + 1;
@@ -1325,11 +1502,39 @@ export async function saveTenantMember(
 
 export async function updateTenantSettings(
   tenantId: string,
-  updates: Partial<Pick<Tenant, 'name' | 'businessType' | 'phone' | 'address' | 'currency' | 'defaultUnit' | 'defaultRollStrategy' | 'vatRatePercent' | 'invoicePrefix'>>
+  updates: Partial<
+    Pick<
+      Tenant,
+      | 'name'
+      | 'legalName'
+      | 'businessType'
+      | 'countryCode'
+      | 'phone'
+      | 'address'
+      | 'taxRegistrationNo'
+      | 'taxRegistrationLabel'
+      | 'currency'
+      | 'billingCurrency'
+      | 'preferredLang'
+      | 'timezone'
+      | 'dateFormat'
+      | 'numberFormat'
+      | 'defaultUnit'
+      | 'enabledUnits'
+      | 'defaultRollStrategy'
+      | 'vatRatePercent'
+      | 'taxConfig'
+      | 'invoiceTemplate'
+      | 'enabledPaymentMethods'
+      | 'fiscalYearStartMonth'
+      | 'invoicePrefix'
+      | 'deletionRequestedAt'
+    >
+  > & { exchangeRates?: ExchangeRateEntry[] }
 ) {
   try {
     await updateDoc(doc(db, 'tenants', tenantId), {
-      ...stripUndefined(updates),
+      ...stripUndefined(updates as Record<string, unknown>),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -1359,7 +1564,7 @@ export async function loadPlans(): Promise<SubscriptionPlan[]> {
 
 export async function savePlan(plan: SubscriptionPlan) {
   try {
-    await setDoc(doc(db, 'plans', plan.id), {
+    await setDoc(doc(db, 'plans', plan.id), stripUndefined({
       name: plan.name,
       nameBn: plan.nameBn || '',
       priceBdt: plan.priceBdt,
@@ -1370,29 +1575,228 @@ export async function savePlan(plan: SubscriptionPlan) {
       reportsExport: plan.reportsExport,
       isActive: plan.isActive,
       features: plan.features.slice(0, 12),
+      regionalPrices: plan.regionalPrices,
       updatedAt: serverTimestamp(),
-    });
+    }));
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `plans/${plan.id}`);
   }
 }
 
+export async function loadPlatformSettings(): Promise<PlatformSettings | null> {
+  try {
+    const snap = await getDoc(doc(db, 'platformSettings', 'global'));
+    if (!snap.exists()) return null;
+    return { id: snap.id, ...(snap.data() as Omit<PlatformSettings, 'id'>) };
+  } catch {
+    return null;
+  }
+}
+
+export async function savePlatformSettings(
+  updates: Omit<PlatformSettings, 'id' | 'updatedAt' | 'updatedBy'>
+): Promise<void> {
+  const actor = actorMeta();
+  try {
+    await setDoc(
+      doc(db, 'platformSettings', 'global'),
+      stripUndefined({
+        enabledMarkets: updates.enabledMarkets,
+        activeGatewayProviders: updates.activeGatewayProviders,
+        receivingAccounts: updates.receivingAccounts,
+        maintenanceBanner: updates.maintenanceBanner,
+        cmsContent: updates.cmsContent,
+        seoConfig: updates.seoConfig,
+        updatedBy: actor.email || actor.uid,
+        updatedAt: serverTimestamp(),
+      }),
+      { merge: true }
+    );
+    await setDoc(doc(db, 'platformAuditLogs', generateSafeId('plog')), {
+      action: 'UPDATE_PLATFORM_SETTINGS',
+      entityType: 'platformSettings',
+      entityId: 'global',
+      summary: 'Updated global market availability, CMS content, SEO, or payment gateway receiving settings.',
+      actorUid: actor.uid,
+      actorName: actor.name,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'platformSettings/global');
+  }
+}
+
+export async function loadMySubscriptionPayments(): Promise<SubscriptionPayment[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'subscriptionPayments'), where('submittedBy', '==', uid), limit(50))
+    );
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SubscriptionPayment, 'id'>) }));
+  } catch {
+    return [];
+  }
+}
+
+export async function submitPublicLead(params: {
+  name: string;
+  email: string;
+  phone?: string;
+  country?: string;
+  company?: string;
+  inquiryType: LeadRecord['inquiryType'];
+  message: string;
+  source?: string;
+}): Promise<string> {
+  const id = generateSafeId('lead');
+  try {
+    await setDoc(
+      doc(db, 'leads', id),
+      stripUndefined({
+        name: params.name.trim().slice(0, 120),
+        email: params.email.trim().toLowerCase().slice(0, 180),
+        phone: (params.phone || '').trim().slice(0, 40),
+        country: (params.country || '').trim().slice(0, 16),
+        company: (params.company || '').trim().slice(0, 140),
+        inquiryType: params.inquiryType,
+        message: params.message.trim().slice(0, 1500),
+        source: (params.source || getSavedSignupSource() || 'website').slice(0, 80),
+        status: 'new' as LeadStatus,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    recordSiteVisit(
+      params.inquiryType === 'demo' ? 'demo_submit' : 'contact_submit',
+      { path: params.inquiryType === 'demo' ? '/demo' : '/contact', force: true }
+    ).catch(() => {});
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `leads/${id}`);
+  }
+}
+
+export async function updateLeadAdmin(
+  leadId: string,
+  updates: Partial<Pick<LeadRecord, 'status' | 'assignedTo' | 'internalNotes'>>
+): Promise<void> {
+  const actor = actorMeta();
+  try {
+    await updateDoc(doc(db, 'leads', leadId), {
+      ...stripUndefined(updates),
+      updatedAt: serverTimestamp(),
+    });
+    await setDoc(doc(db, 'platformAuditLogs', generateSafeId('plog')), {
+      action: 'UPDATE_LEAD',
+      entityType: 'lead',
+      entityId: leadId,
+      summary: `Updated lead ${leadId}: ${Object.keys(updates).join(', ')}`.slice(0, 400),
+      actorUid: actor.uid,
+      actorName: actor.name,
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `leads/${leadId}`);
+  }
+}
+
+export async function deleteLeadAdmin(leadId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'leads', leadId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `leads/${leadId}`);
+  }
+}
+
+export async function savePlatformAdminMember(params: {
+  id?: string;
+  email: string;
+  name: string;
+  role: PlatformAdminRole;
+  isActive: boolean;
+}): Promise<string> {
+  const actor = actorMeta();
+  const id = params.id || generateSafeId('padm');
+  try {
+    await setDoc(
+      doc(db, 'platformAdmins', id),
+      stripUndefined({
+        email: params.email.trim().toLowerCase().slice(0, 180),
+        name: params.name.trim().slice(0, 120),
+        role: params.role,
+        isActive: params.isActive,
+        addedBy: actor.email || actor.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+      { merge: true }
+    );
+    await setDoc(doc(db, 'platformAuditLogs', generateSafeId('plog')), {
+      action: 'UPSERT_PLATFORM_ADMIN',
+      entityType: 'platformAdmin',
+      entityId: id,
+      summary: `Configured admin ${params.email} with role ${params.role} (${params.isActive ? 'active' : 'disabled'})`.slice(0, 400),
+      actorUid: actor.uid,
+      actorName: actor.name,
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `platformAdmins/${id}`);
+  }
+}
+
+export async function deletePlatformAdminMember(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'platformAdmins', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `platformAdmins/${id}`);
+  }
+}
+
 export async function loadPlatformAdminData() {
-  const [tenantsSnap, plansSnap, couponsSnap, paymentsSnap, ticketsSnap, logsSnap] = await Promise.all([
-    getDocs(query(collection(db, 'tenants'), limit(150))),
-    getDocs(query(collection(db, 'plans'), limit(20))),
+  const [
+    tenantsSnap,
+    usersSnap,
+    visitsSnap,
+    plansSnap,
+    couponsSnap,
+    paymentsSnap,
+    ticketsSnap,
+    logsSnap,
+    settingsSnap,
+    leadsSnap,
+    adminsSnap,
+  ] = await Promise.all([
+    getDocs(query(collection(db, 'tenants'), limit(250))),
+    getDocs(query(collection(db, 'users'), limit(300))),
+    getDocs(query(collection(db, 'siteVisits'), limit(600))),
+    getDocs(query(collection(db, 'plans'), limit(25))),
     getDocs(query(collection(db, 'coupons'), limit(50))),
-    getDocs(query(collection(db, 'subscriptionPayments'), limit(150))),
-    getDocs(query(collection(db, 'supportTickets'), limit(150))),
-    getDocs(query(collection(db, 'platformAuditLogs'), limit(100))),
+    getDocs(query(collection(db, 'subscriptionPayments'), limit(250))),
+    getDocs(query(collection(db, 'supportTickets'), limit(200))),
+    getDocs(query(collection(db, 'platformAuditLogs'), limit(200))),
+    getDoc(doc(db, 'platformSettings', 'global')).catch(() => null),
+    getDocs(query(collection(db, 'leads'), limit(250))).catch(() => null),
+    getDocs(query(collection(db, 'platformAdmins'), limit(100))).catch(() => null),
   ]);
   return {
     tenants: tenantsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Tenant, 'id'>) })),
+    users: usersSnap.docs.map((d) => ({ ...(d.data() as UserProfile) })),
+    visits: visitsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SiteVisit, 'id'>) })),
     plans: plansSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SubscriptionPlan, 'id'>) })),
     coupons: couponsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Coupon, 'id'>) })),
     payments: paymentsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SubscriptionPayment, 'id'>) })),
     tickets: ticketsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SupportTicket, 'id'>) })),
     logs: logsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AuditLog, 'id'>) })),
+    leads: leadsSnap ? leadsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LeadRecord, 'id'>) })) : [],
+    platformAdmins: adminsSnap
+      ? adminsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PlatformAdminMember, 'id'>) }))
+      : [],
+    settings: settingsSnap && settingsSnap.exists()
+      ? ({ id: settingsSnap.id, ...(settingsSnap.data() as Omit<PlatformSettings, 'id'>) })
+      : null,
   };
 }
 
@@ -1401,28 +1805,45 @@ export async function submitSubscriptionPayment(params: {
   tenantName: string;
   planId: string;
   amountBdt: number;
-  method: 'bkash' | 'nagad' | 'bank' | 'cash' | 'manual';
+  currency?: CurrencyCode;
+  amountMajor?: number;
+  method: PaymentMethodId | 'manual' | 'sslcommerz';
   referenceNo: string;
   couponCode?: string;
+  gatewayVerified?: boolean;
+  gatewayProvider?: string;
   notes?: string;
 }) {
   const actor = actorMeta();
   const id = generateSafeId('subpay');
   try {
-    await setDoc(doc(db, 'subscriptionPayments', id), {
+    await setDoc(doc(db, 'subscriptionPayments', id), stripUndefined({
       tenantId: params.tenantId,
       tenantName: params.tenantName,
       planId: params.planId,
       amountBdt: params.amountBdt,
+      currency: params.currency,
+      amountMajor: params.amountMajor,
       method: params.method,
-      referenceNo: params.referenceNo,
+      referenceNo: params.referenceNo.slice(0, 120),
       couponCode: params.couponCode || '',
+      gatewayVerified: Boolean(params.gatewayVerified),
+      gatewayProvider: params.gatewayProvider || undefined,
       status: 'pending',
       submittedBy: actor.uid,
-      notes: params.notes || '',
+      notes: (params.notes || '').slice(0, 400),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    }));
+    await setDoc(doc(db, 'platformAuditLogs', generateSafeId('plog')), {
+      action: 'PAYMENT_SUBMITTED',
+      entityType: 'subscriptionPayment',
+      entityId: id,
+      summary: `${params.tenantName} submitted ${params.currency || 'BDT'} ${params.amountMajor ?? params.amountBdt} via ${params.method}${params.gatewayVerified ? ' (gateway verified)' : ''}`.slice(0, 400),
+      actorUid: actor.uid,
+      actorName: actor.name,
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `subscriptionPayments/${id}`);
   }
@@ -1430,14 +1851,24 @@ export async function submitSubscriptionPayment(params: {
 
 export async function approveSubscriptionPayment(
   payment: SubscriptionPayment,
-  status: 'approved' | 'rejected'
+  status: 'approved' | 'rejected' | 'refunded' | 'failed' | 'disputed',
+  extra?: { notes?: string; gatewayFeeMajor?: number; netSettlementMajor?: number; refundReason?: string; invoiceNo?: string }
 ) {
   const actor = actorMeta();
+  const invNo = extra?.invoiceNo || payment.invoiceNo || (status === 'approved' ? `INV-${todayDateKey().replace(/-/g, '')}-${payment.id.slice(-4).toUpperCase()}` : undefined);
   try {
-    await updateDoc(doc(db, 'subscriptionPayments', payment.id), {
-      status,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(
+      doc(db, 'subscriptionPayments', payment.id),
+      stripUndefined({
+        status,
+        notes: extra?.notes ?? payment.notes ?? '',
+        gatewayFeeMajor: extra?.gatewayFeeMajor,
+        netSettlementMajor: extra?.netSettlementMajor,
+        refundReason: extra?.refundReason,
+        invoiceNo: invNo,
+        updatedAt: serverTimestamp(),
+      })
+    );
     if (status === 'approved') {
       await updateDoc(doc(db, 'tenants', payment.tenantId), {
         planId: payment.planId,
@@ -1447,10 +1878,10 @@ export async function approveSubscriptionPayment(
       });
     }
     await setDoc(doc(db, 'platformAuditLogs', generateSafeId('plog')), {
-      action: status === 'approved' ? 'APPROVE_PAYMENT' : 'REJECT_PAYMENT',
+      action: `${status.toUpperCase()}_PAYMENT`,
       entityType: 'subscriptionPayment',
       entityId: payment.id,
-      summary: `${status.toUpperCase()} BDT ${payment.amountBdt} for ${payment.tenantName}`,
+      summary: `${status.toUpperCase()} ${payment.currency || 'BDT'} ${payment.amountMajor ?? payment.amountBdt} for ${payment.tenantName}${invNo ? ` (${invNo})` : ''}`.slice(0, 400),
       actorUid: actor.uid,
       actorName: actor.name,
       createdAt: serverTimestamp(),
@@ -1498,6 +1929,22 @@ export async function createCoupon(code: string, discountPercent: number, expire
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `coupons/${id}`);
+  }
+}
+
+export async function toggleCouponActive(couponId: string, isActive: boolean) {
+  try {
+    await updateDoc(doc(db, 'coupons', couponId), { isActive });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `coupons/${couponId}`);
+  }
+}
+
+export async function deleteCoupon(couponId: string) {
+  try {
+    await deleteDoc(doc(db, 'coupons', couponId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `coupons/${couponId}`);
   }
 }
 
@@ -1663,4 +2110,155 @@ export async function loadSampleTextileData(
   });
 
   await batch.commit();
+}
+
+// -----------------------------------------------------------------------------
+// Email-Based Team Invites & Auto-Join on Google Sign-In
+// -----------------------------------------------------------------------------
+export async function createTeamInvite(params: {
+  tenantId: string;
+  tenantName: string;
+  email: string;
+  name: string;
+  role: Exclude<TenantRole, 'owner'>;
+  branchId?: string;
+}): Promise<TeamInvite> {
+  const actor = actorMeta();
+  const inviteId = generateSafeId('inv');
+  const normalizedEmail = params.email.trim().toLowerCase();
+  const payload = stripUndefined({
+    tenantId: params.tenantId,
+    tenantName: params.tenantName.slice(0, 140),
+    email: normalizedEmail,
+    name: params.name.trim(),
+    role: params.role,
+    branchId: params.branchId || '',
+    status: 'pending' as const,
+    invitedBy: actor.uid,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await setDoc(doc(db, 'invites', inviteId), payload);
+    await writeAudit(
+      params.tenantId,
+      'INVITE_STAFF',
+      'invite',
+      `Invited ${normalizedEmail} as ${params.role.replace('_', ' ')}`,
+      inviteId
+    );
+    return {
+      id: inviteId,
+      tenantId: params.tenantId,
+      tenantName: params.tenantName,
+      email: normalizedEmail,
+      name: params.name.trim(),
+      role: params.role,
+      branchId: params.branchId || '',
+      status: 'pending',
+      invitedBy: actor.uid,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `invites/${inviteId}`);
+  }
+}
+
+export async function loadTenantInvites(tenantId: string): Promise<TeamInvite[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'invites'), where('tenantId', '==', tenantId), limit(50))
+    );
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TeamInvite, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'invites');
+  }
+}
+
+export async function revokeTeamInvite(inviteId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'invites', inviteId), {
+      status: 'revoked',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `invites/${inviteId}`);
+  }
+}
+
+/**
+ * Checks both an explicit ?invite= token and any pending invites matching the signed-in Google email.
+ * Atomically joins each invited workspace using Firestore rules verification (no UID copy-paste needed).
+ */
+export async function acceptPendingInvitesForUser(
+  profile: UserProfile,
+  urlInviteId?: string | null
+): Promise<string[]> {
+  const email = (auth.currentUser?.email || profile.email || '').trim().toLowerCase();
+  const uid = auth.currentUser?.uid || profile.uid;
+  if (!email || !uid) return [];
+
+  const pendingMap = new Map<string, TeamInvite>();
+
+  try {
+    if (urlInviteId && /^[a-zA-Z0-9_-]+$/.test(urlInviteId)) {
+      const directSnap = await getDoc(doc(db, 'invites', urlInviteId));
+      if (directSnap.exists()) {
+        const inv = { id: directSnap.id, ...(directSnap.data() as Omit<TeamInvite, 'id'>) };
+        if (inv.status === 'pending' && inv.email.toLowerCase() === email) {
+          pendingMap.set(inv.id, inv);
+        }
+      }
+    }
+
+    const qSnap = await getDocs(
+      query(
+        collection(db, 'invites'),
+        where('email', '==', email),
+        where('status', '==', 'pending'),
+        limit(10)
+      )
+    );
+    qSnap.forEach((d) => {
+      pendingMap.set(d.id, { id: d.id, ...(d.data() as Omit<TeamInvite, 'id'>) });
+    });
+  } catch {
+    return [];
+  }
+
+  const joinedTenantIds: string[] = [];
+  for (const inv of pendingMap.values()) {
+    try {
+      const batch = writeBatch(db);
+      batch.set(
+        doc(db, 'tenants', inv.tenantId, 'members', uid),
+        stripUndefined({
+          uid,
+          email,
+          name: profile.displayName || inv.name || email.split('@')[0],
+          role: inv.role,
+          branchId: inv.branchId || '',
+          inviteId: inv.id,
+          isActive: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+      batch.update(doc(db, 'invites', inv.id), {
+        status: 'accepted',
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'users', uid), {
+        tenantIds: arrayUnion(inv.tenantId),
+        activeTenantId: inv.tenantId,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      joinedTenantIds.push(inv.tenantId);
+    } catch {
+      // Skip invite if already accepted or revoked concurrently
+    }
+  }
+  return joinedTenantIds;
 }

@@ -187,7 +187,7 @@ export const DashboardView: React.FC = () => {
             {activeTenant?.name || tr('dashboard', lang)}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-            {startKey} — {endKey} · {metrics.activeProducts} {tr('activeProducts', lang)}
+            {startKey} — {endKey} · {activeTenant?.countryCode || 'BD'} · Reporting Currency: {currency} · {metrics.activeProducts} {tr('activeProducts', lang)}
           </p>
         </div>
 

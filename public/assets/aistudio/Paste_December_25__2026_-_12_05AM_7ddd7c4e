@@ -1,0 +1,1282 @@
+# FABRICOS GLOBAL SaaS
+# ULTIMATE SUPER ADMIN PANEL, COMPLETE BACKEND & WEBSITE MANAGEMENT SYSTEM
+
+## MASTER DEVELOPMENT PROMPT
+
+Act as an elite SaaS Software Architect, CTO, Senior Full-Stack Developer, Database Engineer, Payment Integration Specialist, Cybersecurity Engineer, Analytics Engineer, and Enterprise UI/UX Designer.
+
+Your task is to upgrade my existing FabricOS application into a complete, production-ready, international SaaS business platform with a powerful Super Admin Panel, complete backend, professional public website, authentication system, visitor tracking, customer management, subscription management, payment gateway integration, financial reporting, and full platform control.
+
+**IMPORTANT: FabricOS is an existing software project. Do not rebuild the application from scratch.**
+
+First inspect the complete existing project, source code, database, authentication, frontend, backend, APIs, and all existing modules.
+
+Preserve all existing functional features.
+
+Build the missing functionality and professionally integrate everything into one unified SaaS ecosystem.
+
+The final result must be a fully operational commercial SaaS platform, not just a beautiful dashboard or static design.
+
+---
+
+# 1. COMPLETE SYSTEM ARCHITECTURE
+
+Build four major interconnected systems:
+
+### A. Public Marketing Website
+The official FabricOS website where visitors can discover the product, view pricing, book demos, register, subscribe, and contact the company.
+
+### B. Customer SaaS Application
+The actual FabricOS platform where registered textile and fabric businesses manage their operations.
+
+### C. Global Super Admin Dashboard
+A separate, highly secure administrative system where the platform owner controls the entire SaaS business.
+
+### D. Backend & API Infrastructure
+A centralized backend responsible for authentication, business logic, database operations, payment processing, subscriptions, analytics, notifications, security, and integrations.
+
+All four systems must use a properly designed shared backend with strict access boundaries.
+
+Suggested routes:
+
+- `/` – Public Homepage
+- `/features` – Features
+- `/pricing` – Pricing
+- `/about` – About
+- `/contact` – Contact
+- `/login` – Customer Login
+- `/register` – Customer Registration
+- `/forgot-password` – Password Recovery
+- `/app` – Customer Dashboard
+- `/super-admin/login` – Super Admin Login
+- `/super-admin/dashboard` – Super Admin Dashboard
+
+Protect all administrative routes using server-side authentication and authorization.
+
+Never rely only on hiding frontend menu items.
+
+# 2. PROFESSIONAL SUPER ADMIN LOGIN SYSTEM
+
+Build an independent, premium Super Admin Login page.
+
+Design inspiration:
+- Stripe Dashboard
+- Shopify Admin
+- Linear
+- Modern Enterprise SaaS Administration
+
+### Login UI
+
+Include:
+
+- FabricOS Logo
+- Professional Admin Login Layout
+- Email Address
+- Password
+- Show/Hide Password
+- Remember Me with secure session controls
+- Forgot Password
+- Sign In Button
+- Loading State
+- Invalid Credentials Message
+- Account Security Notification
+- Two-Factor Authentication
+
+Optional:
+- Authenticator App
+- Recovery Codes
+- Email OTP
+
+### Super Admin Security
+
+The Super Admin account must not be accessible through ordinary customer registration.
+
+Create an initial platform-owner account through a secure server-side environment configuration or controlled bootstrap process.
+
+Do not hardcode administrator credentials in the frontend, source code, or database seed files.
+
+Requirements:
+
+- Strong Password Policy
+- Secure Password Hashing
+- Multi-Factor Authentication
+- Login Attempt Rate Limiting
+- Account Lockout Protection
+- Session Expiration
+- Secure Cookie Management
+- Login History
+- Device and Session Management
+- Admin Activity Audit Logs
+- Suspicious Login Alerts
+- Secure Password Reset
+
+The system must support additional administrative users with different permission levels.
+
+# 3. SUPER ADMIN MAIN DASHBOARD
+
+Create an executive-grade dashboard displaying the entire FabricOS SaaS business in real time.
+
+### Global Business Statistics
+
+Display:
+
+- Total Website Visitors
+- Unique Website Visitors
+- Today's Visitors
+- Monthly Visitors
+- Total Website Page Views
+- Total Registered Users
+- Total Registered Businesses
+- New Signups Today
+- New Signups This Month
+- Active Customers
+- Active Subscriptions
+- Trial Accounts
+- Expired Subscriptions
+- Cancelled Subscriptions
+- Total Paying Customers
+- Monthly Recurring Revenue (MRR)
+- Annual Recurring Revenue (ARR)
+- Total Revenue
+- Pending Payments
+- Failed Payments
+- Refunds
+- Total Transactions
+
+### Dashboard Charts
+
+Include:
+
+1. Website Visitor Analytics
+2. Daily Signup Analytics
+3. Monthly Registration Growth
+4. Revenue Growth
+5. Subscription Growth
+6. Country-wise Customer Distribution
+7. Country-wise Revenue
+8. Payment Success vs Failure
+9. Subscription Plan Distribution
+10. Customer Retention
+11. Cancellation Analytics
+12. Trial-to-Paid Conversion
+
+Provide filters:
+
+- Today
+- Yesterday
+- Last 7 Days
+- Last 30 Days
+- Last 90 Days
+- This Month
+- Last Month
+- This Year
+- Custom Date Range
+
+All dashboard statistics must come from actual backend database records.
+
+Never use hardcoded or invented analytics.
+
+Display clear loading, empty, and error states.
+
+# 4. WEBSITE VISITOR TRACKING & LIVE ANALYTICS
+
+This is a highly important module.
+
+I want to see how people visit and interact with the FabricOS website.
+
+Build a complete Website Analytics Dashboard.
+
+### Visitor Tracking
+
+Track:
+
+- Total Visitors
+- Unique Visitors
+- Returning Visitors
+- New Visitors
+- Page Views
+- Landing Pages
+- Exit Pages
+- Session Duration
+- Traffic Sources
+- Referral Sources
+- Search Engine Traffic
+- Organic Traffic
+- Direct Traffic
+- Social Media Traffic
+- Campaign Traffic
+- Country
+- Region or City where reasonably available
+- Device Type
+- Browser
+- Operating System
+
+### Real-Time Visitor Dashboard
+
+Create a real-time overview showing:
+
+- Visitors Currently Active
+- Recently Active Sessions
+- Recently Visited Pages
+- Landing Pages
+- Visitor Country
+- Device Type
+- Traffic Source
+
+Display the most recent visitor activity with timestamps.
+
+Update analytics through efficient event collection and controlled polling or streaming.
+
+Clearly distinguish a currently active session from a historical visit.
+
+Do not claim that an anonymous website visitor's real identity is known.
+
+### Visitor Journey Tracking
+
+Track the following events:
+
+- Homepage Viewed
+- Features Page Viewed
+- Pricing Page Viewed
+- Pricing Plan Selected
+- Signup Page Opened
+- Registration Started
+- Registration Completed
+- Demo Request Submitted
+- Contact Form Submitted
+- Login Completed
+- Trial Started
+- Checkout Started
+- Payment Completed
+
+Create a visual conversion funnel.
+
+Example:
+
+1,000 Website Visitors
+↓
+300 Pricing Page Visitors
+↓
+100 Registration Started
+↓
+60 Registered Users
+↓
+35 Trial Accounts
+↓
+15 Paid Customers
+
+Calculate funnel conversion rates using actual event data.
+
+### Visitor Privacy & Tracking
+
+Implement a privacy-conscious analytics system.
+
+Requirements:
+
+- First-party analytics
+- Pseudonymous session identifiers
+- Cookie consent where required
+- Privacy policy integration
+- Configurable analytics retention
+- IP anonymization or minimization
+- Data access restrictions
+
+Do not implement browser fingerprinting, covert tracking, password capture, payment-card capture, or unauthorized collection of personal information.
+
+Do not identify anonymous visitors by inventing personal identities.
+
+Where session analytics or recording is enabled, require appropriate consent, mask sensitive fields, and provide appropriate controls.
+
+# 5. COMPLETE USER REGISTRATION & CUSTOMER TRACKING
+
+Create a comprehensive Customer Management System.
+
+Whenever someone registers on FabricOS, their information must appear in the Super Admin Customer Management section.
+
+### Customer Database
+
+Record:
+
+- User ID
+- Full Name
+- Email Address
+- Phone Number
+- Business Name
+- Country
+- City
+- Business Type
+- Registration Date
+- Registration Source
+- Signup Campaign
+- Selected Plan
+- Current Subscription
+- Subscription Status
+- Trial Start Date
+- Trial Expiration
+- Last Login
+- Last Active
+- Account Status
+
+Keep business profile information separate from personal user information.
+
+### Customer Management Actions
+
+Super Admin can:
+
+- View Customer Profile
+- Search Customers
+- Filter by Country
+- Filter by Registration Date
+- Filter by Subscription
+- Filter by Payment Status
+- View Registration History
+- View Subscription History
+- View Payment History
+- View Account Activity
+- View Support Tickets
+- Suspend Account
+- Reactivate Account
+- Manage Subscription
+- Send Notifications
+- Add Internal Admin Notes
+
+Support CSV and Excel export subject to appropriate permissions.
+
+Never expose customer passwords or authentication secrets.
+
+### Customer Details Page
+
+When Super Admin clicks a customer, show a complete business profile.
+
+Sections:
+
+1. Overview
+2. Business Information
+3. Registration Details
+4. Subscription
+5. Payment History
+6. Login History
+7. Usage Analytics
+8. Support Tickets
+9. Notifications
+10. Administrative Notes
+11. Audit History
+
+Any authorized support access to a tenant workspace must be explicit, time-limited, and auditable.
+
+# 6. COMPLETE SUBSCRIPTION MANAGEMENT
+
+Build a fully functional SaaS Subscription Management System.
+
+Plans:
+
+- Free Trial
+- Starter
+- Professional
+- Business
+- Enterprise
+
+All plans must be configurable through Super Admin.
+
+### Subscription Features
+
+- Create Subscription Plans
+- Edit Pricing
+- Delete or Archive Plans
+- Change Monthly Pricing
+- Change Annual Pricing
+- Country-specific Pricing
+- Currency-specific Pricing
+- Free Trial Duration
+- Feature Restrictions
+- User Limits
+- Branch Limits
+- Storage Limits
+- Billing Cycle
+- Upgrade
+- Downgrade
+- Renewal
+- Cancellation
+- Reactivation
+- Grace Period
+
+### Subscription Monitoring
+
+Display:
+
+- Active Subscriptions
+- Trial Subscriptions
+- Expired Subscriptions
+- Cancelled Subscriptions
+- Pending Renewal
+- Failed Renewal
+- Monthly Recurring Revenue
+- Annual Recurring Revenue
+- Subscription Churn
+- Trial Conversion Rate
+
+Automatically update subscription status after verified payment events.
+
+Never activate a paid subscription based solely on an unverified frontend success message.
+
+# 7. COMPLETE PAYMENT GATEWAY INTEGRATION
+
+Build a real, production-oriented payment processing and reconciliation system.
+
+This is a critical business requirement.
+
+I must be able to receive SaaS subscription payments from customers in Bangladesh, India, Pakistan, and supported international markets.
+
+Create a modular Payment Gateway Management System.
+
+## Bangladesh
+
+Prepare configurable integrations for:
+
+- bKash
+- Nagad
+- Supported Bank Payment Methods
+
+## India
+
+Prepare configurable integrations for:
+
+- Razorpay
+- Cashfree
+- UPI-enabled payment providers
+
+## Pakistan
+
+Prepare configurable integrations for:
+
+- JazzCash
+- Easypaisa
+- Supported Bank Payment Methods
+
+## International
+
+Prepare configurable integrations for:
+
+- Stripe
+- PayPal
+- Other eligible international payment providers
+
+IMPORTANT:
+
+Before activating a provider, verify its current merchant availability, supported countries, supported currencies, business eligibility, and API requirements.
+
+Do not claim that a provider is connected until actual credentials and successful production or sandbox tests are completed.
+
+### Payment Gateway Admin Dashboard
+
+Provide:
+
+- Gateway Name
+- Country Availability
+- Supported Currencies
+- Connection Status
+- API Configuration Status
+- Test Mode
+- Live Mode
+- API Credential Configuration
+- Webhook Configuration
+- Last Successful Transaction
+- Last Error
+- Enable/Disable Gateway
+
+Store sensitive credentials securely on the backend.
+
+Never expose secret API keys in frontend JavaScript, public environment variables, logs, or browser responses.
+
+### Complete Payment Lifecycle
+
+Implement:
+
+1. Customer selects a subscription.
+2. Customer selects a supported payment method.
+3. Backend creates a payment order or checkout session.
+4. Customer is redirected to a secure payment provider or uses its approved checkout method.
+5. Provider processes payment.
+6. Backend receives the signed webhook notification.
+7. Backend verifies the payment independently.
+8. Backend records the transaction.
+9. Subscription activates after confirmed payment.
+10. Customer receives a payment confirmation.
+11. Invoice is generated.
+12. Super Admin dashboard updates revenue and subscription statistics.
+
+### Payment Reconciliation
+
+Implement:
+
+- Unique Transaction ID
+- Gateway Transaction ID
+- Payment Reference
+- Tenant ID
+- Customer ID
+- Subscription ID
+- Payment Amount
+- Original Currency
+- Gateway Fees where available
+- Net Settlement
+- Payment Status
+- Payment Date
+- Refund Status
+- Settlement Reference
+
+Payment statuses:
+
+- Initiated
+- Pending
+- Successful
+- Failed
+- Cancelled
+- Refunded
+- Partially Refunded
+- Disputed
+
+Implement webhook signature verification, idempotency, duplicate-event protection, transaction validation, and proper error handling.
+
+Never trust a URL redirect alone as proof of payment.
+
+Support refunds through authorized workflows and provider APIs where available.
+
+Maintain immutable financial transaction history and audit records.
+
+### Important: Separate Two Payment Systems
+
+FabricOS has two types of payment operations.
+
+A. SaaS Subscription Payments:
+Money paid by FabricOS customers to the FabricOS platform owner.
+
+B. Tenant Business Payments:
+Money collected by FabricOS customers from their own fabric shop customers.
+
+These two systems must be completely separate in financial records, gateway settings, permissions, reports, and reconciliation.
+
+Do not mix customer shop revenue with FabricOS subscription revenue.
+
+# 8. COMPLETE REVENUE & FINANCE MANAGEMENT
+
+Create a professional Financial Administration Dashboard.
+
+Include:
+
+- Total Gross Payment Volume
+- Total Verified SaaS Revenue
+- Monthly Recurring Revenue
+- Annual Recurring Revenue
+- Net Revenue
+- Payment Gateway Fees
+- Refunds
+- Pending Payments
+- Failed Payments
+- Settlement Reports
+- Revenue by Country
+- Revenue by Currency
+- Revenue by Subscription Plan
+
+### Financial Reports
+
+- Daily Revenue
+- Weekly Revenue
+- Monthly Revenue
+- Annual Revenue
+- Country-wise Revenue
+- Currency-wise Revenue
+- Subscription Revenue
+- Refund Reports
+- Payment Gateway Reports
+- Failed Payment Reports
+- Settlement Reconciliation
+
+Do not count initiated or pending transactions as received revenue.
+
+Distinguish transaction amount, actual gateway settlement, gateway fees, refunds, and recognized revenue.
+
+Allow PDF, CSV and Excel exports.
+
+# 9. WEBSITE CONTENT MANAGEMENT SYSTEM (CMS)
+
+I want to manage the complete public FabricOS website from Super Admin without modifying source code for routine content updates.
+
+Build a professional CMS.
+
+### Website Management
+
+Super Admin can:
+
+- Edit Homepage Content
+- Update Hero Section
+- Change Headline
+- Edit Subheadings
+- Upload Images
+- Manage Logos
+- Manage Feature Sections
+- Edit About Us
+- Manage Contact Information
+- Update Pricing Pages
+- Manage Country Landing Pages
+- Create Blog Posts
+- Edit Blog Posts
+- Publish or Unpublish Pages
+- Manage FAQs
+- Manage Testimonials
+- Manage Customer Success Stories
+- Update Footer
+- Manage Social Media Links
+
+### Media Library
+
+Support:
+
+- Image Upload
+- Image Replacement
+- Image Organization
+- File Management
+- Image Preview
+- Alt Text
+- File Size Validation
+
+### SEO Management
+
+Provide controls for:
+
+- SEO Title
+- Meta Description
+- Keywords where useful
+- Canonical URL
+- Open Graph Image
+- Social Sharing Preview
+- Sitemap
+- Robots Settings
+- Hreflang Configuration
+
+Include publishing history and safe preview before publishing.
+
+Do not allow CMS changes to bypass application security or execute arbitrary scripts.
+
+# 10. LEAD MANAGEMENT & CONTACT CENTER
+
+Build a complete Lead Management System.
+
+Every website inquiry must appear inside Super Admin.
+
+Lead sources:
+
+- Contact Form
+- Book a Demo
+- Pricing Inquiry
+- Free Trial
+- Sales Campaign
+- Referral
+- Organic Search
+- Social Media
+
+Lead fields:
+
+- Name
+- Email
+- Phone
+- Country
+- Company
+- Inquiry Type
+- Message
+- Source
+- Assigned Sales Representative
+- Lead Status
+- Created Date
+
+Lead statuses:
+
+- New
+- Contacted
+- Qualified
+- Demo Scheduled
+- Trial Started
+- Converted
+- Lost
+
+Features:
+
+- Lead Assignment
+- Internal Notes
+- Follow-up Reminders
+- Lead History
+- Customer Conversion
+- Email Notifications
+- Export Reports
+
+# 11. CUSTOMER SUPPORT & TICKET MANAGEMENT
+
+Create an integrated support system.
+
+Features:
+
+- Customer Support Tickets
+- Ticket Categories
+- Priority Levels
+- Ticket Assignment
+- Admin Replies
+- Customer Replies
+- Attachments
+- Ticket Status
+- Response History
+- Internal Notes
+- Resolution Time Analytics
+
+Ticket statuses:
+
+- Open
+- In Progress
+- Waiting for Customer
+- Resolved
+- Closed
+
+Super Admin must be able to review support activity and assign tickets to authorized staff.
+
+# 12. GLOBAL NOTIFICATION MANAGEMENT
+
+Create a centralized notification system.
+
+Support:
+
+- Email Notifications
+- In-App Notifications
+- SMS Integration
+- WhatsApp Integration through approved providers
+
+Automated notification events:
+
+- New User Registration
+- New Business Created
+- Free Trial Started
+- Subscription Purchased
+- Payment Received
+- Payment Failed
+- Subscription Expiring
+- Subscription Renewed
+- Subscription Cancelled
+- Refund Processed
+- New Support Ticket
+
+Build notification templates with variable placeholders.
+
+Allow administrators to manage notification settings without exposing private customer information.
+
+# 13. PLATFORM CONFIGURATION & SYSTEM SETTINGS
+
+Create a complete Super Admin Settings section.
+
+### General Settings
+
+- Platform Name
+- Logo
+- Favicon
+- Platform Email
+- Support Email
+- Contact Phone
+- Website URL
+- Default Language
+- Default Currency
+- Default Country
+
+### Country Settings
+
+- Enable/Disable Country
+- Supported Languages
+- Available Currencies
+- Time Zone
+- Regional Invoice Settings
+- Tax Configuration
+
+### Security Settings
+
+- Login Security
+- MFA Enforcement
+- Password Policies
+- Session Expiration
+- Login Rate Limits
+- IP Allowlist for Admins where appropriate
+- Security Alerts
+
+### Email Configuration
+
+- SMTP Provider
+- Sender Name
+- Sender Email
+- Test Email
+- Email Templates
+- Delivery Logs
+
+### API & Integration Settings
+
+- Payment Providers
+- Analytics Providers
+- Email Providers
+- SMS Providers
+- Webhook Management
+- API Keys
+- Integration Status
+
+### Maintenance Settings
+
+- Maintenance Mode
+- System Health
+- Database Status
+- Queue Status
+- Storage Status
+- Backup Status
+- Error Monitoring
+
+Never reveal secret configuration values after saving. Allow safe rotation and reconfiguration.
+
+# 14. SUPER ADMIN TEAM & PERMISSION MANAGEMENT
+
+Support multiple platform administrators.
+
+Roles:
+
+- Platform Owner
+- Super Admin
+- Finance Administrator
+- Customer Support Administrator
+- Sales Manager
+- Content Manager
+- Technical Administrator
+- Analytics Viewer
+
+Implement granular Role-Based Access Control.
+
+Examples:
+
+Finance Administrator:
+Can access payments, subscriptions, invoices and financial reports, but cannot change system security settings.
+
+Content Manager:
+Can manage the public website and SEO, but cannot access customer financial data.
+
+Support Administrator:
+Can manage customer accounts and support tickets, but cannot access payment credentials.
+
+Platform Owner:
+Has access to all authorized platform functions.
+
+Every sensitive action must be logged with:
+
+- Administrator ID
+- Action
+- Timestamp
+- Affected Resource
+- Previous Value where appropriate
+- Updated Value where appropriate
+- IP Information where lawfully collected
+
+# 15. COMPLETE DATABASE & BACKEND REQUIREMENTS
+
+Audit the existing database and implement the required missing structures.
+
+Suggested additional entities:
+
+- platform_admins
+- admin_roles
+- admin_permissions
+- admin_sessions
+- admin_login_history
+- admin_audit_logs
+- website_events
+- visitor_sessions
+- page_views
+- traffic_sources
+- visitor_consents
+- leads
+- contact_messages
+- demo_requests
+- cms_pages
+- cms_sections
+- cms_blog_posts
+- cms_media
+- plans
+- subscriptions
+- subscription_events
+- payment_providers
+- payment_transactions
+- payment_webhook_events
+- payment_refunds
+- payment_settlements
+- platform_invoices
+- notifications
+- notification_templates
+- support_tickets
+- support_replies
+- system_settings
+- feature_flags
+- api_integrations
+- system_logs
+
+Use proper relational database design, indexes, constraints, foreign keys, and tenant isolation.
+
+Do not blindly duplicate tables that already exist.
+
+Use safe migrations.
+
+Never delete existing production data.
+
+Use immutable or append-only records for financial events and critical audit history.
+
+# 16. PROFESSIONAL SUPER ADMIN UI/UX
+
+Create a world-class enterprise SaaS dashboard.
+
+Design direction:
+
+- Premium
+- Minimal
+- Professional
+- Clean
+- Data-rich
+- Fast
+- Responsive
+- Easy to navigate
+
+Suggested color palette:
+
+- Deep Navy
+- Royal Blue
+- White
+- Light Gray
+- Professional Teal
+- Green for Success
+- Amber for Warnings
+- Red for Errors
+
+### Super Admin Sidebar
+
+Organize navigation as follows:
+
+OVERVIEW
+- Executive Dashboard
+- Live Analytics
+
+WEBSITE
+- Website Visitors
+- Traffic Sources
+- Conversion Funnel
+- Pages & CMS
+- SEO Management
+- Leads & Contact Messages
+
+CUSTOMERS
+- All Customers
+- Registered Businesses
+- Customer Details
+- Login Activity
+- Customer Usage
+
+SUBSCRIPTIONS
+- Subscription Plans
+- Active Subscriptions
+- Trials
+- Expired Subscriptions
+- Cancellations
+
+FINANCE
+- Revenue Dashboard
+- Payments
+- Payment Gateways
+- Refunds
+- Settlements
+- Invoices
+- Financial Reports
+
+SUPPORT
+- Support Tickets
+- Customer Feedback
+- Notifications
+
+PLATFORM
+- Country Management
+- Currency Management
+- Language Management
+- Team & Permissions
+- API Integrations
+- System Settings
+- Security Logs
+- Backup & System Health
+
+Provide global search, advanced filtering, pagination, export controls, dark mode, responsive mobile navigation, and notification indicators.
+
+Do not overload the dashboard with unnecessary charts or decorative elements.
+
+# 17. SECURITY, PRIVACY & BACKEND RELIABILITY
+
+Implement production-grade security.
+
+Mandatory:
+
+- Secure Authentication
+- Server-side Authorization
+- Tenant Isolation
+- RBAC
+- MFA
+- Rate Limiting
+- Input Validation
+- SQL Injection Protection
+- XSS Protection
+- CSRF Protection where applicable
+- Secure Cookies
+- Secrets Management
+- Webhook Signature Verification
+- Idempotent Payment Processing
+- Audit Logging
+- Automated Backups
+- Restore Testing
+- Database Transaction Safety
+- Error Monitoring
+
+Never log passwords, payment card numbers, secret API keys, or authentication tokens.
+
+Do not allow Super Admin to see private credentials or passwords.
+
+Support appropriate privacy controls, retention policies, analytics consent, customer data export, and deletion workflows.
+
+Review applicable privacy and payment-processing requirements for each launch country.
+
+# 18. TECHNICAL IMPLEMENTATION
+
+Inspect and preserve the existing technology stack wherever possible.
+
+Preferred architecture:
+
+Frontend:
+React + TypeScript
+
+Backend:
+Node.js / TypeScript or the existing stable backend.
+
+Database:
+PostgreSQL / Existing Supabase Database
+
+Authentication:
+Secure server-managed authentication.
+
+Frontend Design:
+Tailwind CSS and reusable UI components.
+
+Analytics:
+First-party event tracking with a server-side event ingestion endpoint.
+
+Payment:
+Provider-adapter architecture.
+
+Storage:
+Secure object storage.
+
+Hosting:
+Production-ready cloud infrastructure.
+
+Use:
+
+- Modular Architecture
+- API Versioning
+- Database Migrations
+- Background Jobs
+- Webhooks
+- Event Logging
+- Automated Testing
+- Error Monitoring
+- Secure Environment Variables
+
+Do not introduce new infrastructure without a clear technical justification.
+
+# 19. ACCEPTANCE TESTING
+
+The system is not complete until the following scenarios work.
+
+TEST 1: Website Visitor
+
+A visitor opens the FabricOS homepage.
+
+The visitor event appears in the analytics system with appropriate privacy controls.
+
+The dashboard counts the session and page view correctly.
+
+TEST 2: New Signup
+
+A visitor creates a FabricOS account.
+
+The registered user appears in Super Admin Customer Management.
+
+The correct country, signup timestamp, and source information are recorded.
+
+TEST 3: New Business Registration
+
+A registered user creates a fabric business workspace.
+
+The new business appears in the platform's tenant management section.
+
+TEST 4: Free Trial
+
+A user starts a trial.
+
+The subscription record, start date, expiration date, and plan limits are saved.
+
+TEST 5: Successful Payment
+
+A user purchases a subscription using a real configured payment gateway.
+
+The backend verifies the webhook.
+
+The transaction is saved.
+
+The subscription activates.
+
+The invoice is generated.
+
+The revenue dashboard updates.
+
+TEST 6: Failed Payment
+
+A payment fails.
+
+The subscription does not incorrectly activate.
+
+The transaction failure is recorded.
+
+The customer receives an appropriate notification.
+
+TEST 7: Duplicate Webhook
+
+The same payment webhook is delivered more than once.
+
+The system must not create duplicate successful payments or subscription activations.
+
+TEST 8: Refund
+
+An authorized refund is processed.
+
+The payment and subscription history are updated consistently.
+
+TEST 9: Super Admin Security
+
+An ordinary customer attempts to access `/super-admin/dashboard`.
+
+Access must be denied.
+
+An admin without financial permissions cannot access the financial module.
+
+TEST 10: Tenant Isolation
+
+One tenant must never access another tenant's customer records, business information, inventory, payments, or reports.
+
+TEST 11: Website CMS
+
+An authorized Content Manager updates the homepage.
+
+The new content appears on the public website after publishing.
+
+TEST 12: Visitor Analytics
+
+The Super Admin can view real visitor events, traffic sources, page activity and signup conversion statistics without exposing passwords, private payment data or unauthorized personal information.
+
+# 20. IMPLEMENTATION INSTRUCTIONS
+
+Do not try to build everything blindly in one pass.
+
+Follow this exact implementation process:
+
+PHASE 1:
+Complete Project Audit and Gap Analysis.
+
+PHASE 2:
+Design and implement secure Super Admin Authentication.
+
+PHASE 3:
+Implement Admin Dashboard and Platform Analytics.
+
+PHASE 4:
+Implement Website Visitor Tracking and Signup Analytics.
+
+PHASE 5:
+Implement Customer and Business Management.
+
+PHASE 6:
+Implement Subscription Management.
+
+PHASE 7:
+Implement Payment Gateway Connections and Financial Management.
+
+PHASE 8:
+Implement Public Website CMS.
+
+PHASE 9:
+Implement Lead Management and Support Tickets.
+
+PHASE 10:
+Implement Team Permissions and Platform Settings.
+
+PHASE 11:
+Complete Security, Database, Integration, and Functional Testing.
+
+PHASE 12:
+Production Deployment and Documentation.
+
+After each phase:
+
+- Verify database operations.
+- Test APIs.
+- Test frontend functionality.
+- Check permissions.
+- Check existing features.
+- Fix errors before proceeding.
+
+# FINAL DELIVERY REQUIREMENTS
+
+Deliver a fully functioning FabricOS Global SaaS Administration Ecosystem.
+
+Provide:
+
+1. Professional Super Admin Login Page.
+2. Secure Admin Dashboard.
+3. Complete Website Analytics.
+4. Real-Time Visitor Tracking.
+5. Customer Registration Tracking.
+6. Complete Tenant Management.
+7. Subscription Management.
+8. Properly Connected Payment Gateways.
+9. Financial Management.
+10. Revenue Analytics.
+11. Website CMS.
+12. Lead Management.
+13. Customer Support System.
+14. Notification Management.
+15. Country and Currency Management.
+16. Admin Roles and Permissions.
+17. System Health Monitoring.
+18. Security Audit Logs.
+19. Backup and Recovery.
+20. Production Deployment Documentation.
+
+For every payment gateway, clearly report whether it is:
+- Not Configured
+- Awaiting Credentials
+- Sandbox Connected
+- Sandbox Tested
+- Live Credentials Verified
+- Production Tested
+- Active
+
+Never mark an integration as Active without successful verification.
+
+For every analytics feature, display whether data collection is active, consent-dependent, unavailable, or pending configuration.
+
+**ULTIMATE OBJECTIVE:**
+
+FabricOS must become a professional international SaaS company platform where the Platform Owner can centrally control the complete business, monitor website performance, understand customer acquisition, manage every registered business, track subscriptions, receive and reconcile payments, manage the public website, and control the technical operations securely.
+
+Build a real operational system, not a frontend-only demonstration.
+
+Every feature must be connected to the actual backend and database.
+
+Preserve existing functionality and existing customer data throughout the upgrade.

@@ -8,7 +8,7 @@ type ReportId =
   | 'daily_sales' | 'monthly_sales' | 'annual_sales' | 'product_sales' | 'fabric_sales'
   | 'color_sales' | 'roll_stock' | 'remaining_length' | 'purchases' | 'supplier_due'
   | 'customer_due' | 'pnl' | 'expenses' | 'valuation' | 'dead_stock'
-  | 'employee_perf' | 'branch_perf' | 'returns' | 'collections' | 'best_sellers';
+  | 'employee_perf' | 'branch_perf' | 'returns' | 'collections' | 'best_sellers' | 'tax_summary';
 
 const REPORTS: { id: ReportId; label: string }[] = [
   { id: 'daily_sales', label: '1. Daily Sales Report' },
@@ -19,7 +19,7 @@ const REPORTS: { id: ReportId; label: string }[] = [
   { id: 'color_sales', label: '6. Color-wise Sales' },
   { id: 'roll_stock', label: '7. Roll-wise Stock Report' },
   { id: 'remaining_length', label: '8. Remaining Length Report' },
-  { id: 'purchases', label: '9. Purchase Report' },
+  { id: 'purchases', label: '9. Purchase Report (Multi-Currency)' },
   { id: 'supplier_due', label: '10. Supplier Due Report' },
   { id: 'customer_due', label: '11. Customer Due Report' },
   { id: 'pnl', label: '12. Profit & Loss Report' },
@@ -31,6 +31,7 @@ const REPORTS: { id: ReportId; label: string }[] = [
   { id: 'returns', label: '18. Return & Refund Report' },
   { id: 'collections', label: '19. Payment Collection Report' },
   { id: 'best_sellers', label: '20. Best-Selling Products' },
+  { id: 'tax_summary', label: '21. Tax Summary Report (VAT / GST / Sales Tax)' },
 ];
 
 export const ReportsView: React.FC = () => {
@@ -116,8 +117,16 @@ export const ReportsView: React.FC = () => {
         }));
       case 'purchases':
         return data.purchases.filter((p) => inDate(p.dateKey) && inBranch(p.branchId)).map((p) => ({
-          Date: p.dateKey, PO: p.poNumber, Supplier: p.supplierName || '', Status: p.status,
-          Total: num(p.totalPaisa), Paid: num(p.paidPaisa), Due: num(p.duePaisa),
+          Date: p.dateKey,
+          PO: p.poNumber,
+          Supplier: p.supplierName || '',
+          Status: p.status,
+          OrigCurr: p.purchaseCurrency || activeTenant?.currency || 'BDT',
+          OrigTotal: p.originalTotalPaisa !== undefined ? num(p.originalTotalPaisa) : num(p.totalPaisa),
+          FXRate: p.exchangeRate ?? 1,
+          ReportingTotal: num(p.totalPaisa),
+          Paid: num(p.paidPaisa),
+          Due: num(p.duePaisa),
         }));
       case 'supplier_due':
         return data.suppliers.map((s) => ({
@@ -188,10 +197,36 @@ export const ReportsView: React.FC = () => {
         return data.payments.filter((p) => inDate(p.dateKey) && p.direction === 'in').map((p) => ({
           Date: p.dateKey, Party: p.partyName || 'Walk-in', Method: p.method, Amount: num(p.amountPaisa), Notes: p.notes || '',
         }));
+      case 'tax_summary': {
+        const compTotals = new Map<string, { label: string; invoices: number; taxPaisa: number }>();
+        for (const s of sales) {
+          if (s.taxComponents && s.taxComponents.length > 0) {
+            for (const c of s.taxComponents) {
+              const key = `${c.label} (${c.ratePercent}%)`;
+              const cur = compTotals.get(key) || { label: key, invoices: 0, taxPaisa: 0 };
+              cur.invoices += 1;
+              cur.taxPaisa += c.amountPaisa;
+              compTotals.set(key, cur);
+            }
+          } else if ((s.vatPaisa || 0) > 0) {
+            const key = 'Tax / VAT';
+            const cur = compTotals.get(key) || { label: key, invoices: 0, taxPaisa: 0 };
+            cur.invoices += 1;
+            cur.taxPaisa += s.vatPaisa || 0;
+            compTotals.set(key, cur);
+          }
+        }
+        return Array.from(compTotals.values()).map((t) => ({
+          TaxComponent: t.label,
+          Invoices: t.invoices,
+          Currency: activeTenant?.currency || 'BDT',
+          TaxCollected: num(t.taxPaisa),
+        }));
+      }
       default:
         return [];
     }
-  }, [selected, data, startDate, endDate, branchFilter]);
+  }, [selected, data, startDate, endDate, branchFilter, activeTenant?.currency]);
 
   const headers = rows.length ? Object.keys(rows[0]) : [];
   const reportTitle = REPORTS.find((r) => r.id === selected)?.label || 'Report';
@@ -200,7 +235,7 @@ export const ReportsView: React.FC = () => {
     <div className="space-y-4">
       <div className="no-print bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-wrap items-end gap-3 text-xs">
         <div className="flex-1 min-w-[220px]">
-          <label className="block text-[11px] text-slate-500 mb-1">Select Report (20 Live Reports)</label>
+          <label className="block text-[11px] text-slate-500 mb-1">Select Report (21 Live Reports)</label>
           <select value={selected} onChange={(e) => setSelected(e.target.value as ReportId)} className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-medium">
             {REPORTS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
@@ -241,7 +276,11 @@ export const ReportsView: React.FC = () => {
         <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold">{reportTitle}</h2>
-            <p className="text-[11px] text-slate-500">{activeTenant?.name} · {rows.length} row(s)</p>
+            <p className="text-[11px] text-slate-500">
+              {activeTenant?.name} · Reporting Currency: {activeTenant?.currency || 'BDT'} · {rows.length} row(s)
+              {selected === 'tax_summary' ? ' · Management summary only — verify filings with a local tax advisor.' : ''}
+              {selected === 'purchases' ? ' · Multi-currency POs preserve original FX rate and order date.' : ''}
+            </p>
           </div>
         </div>
         {rows.length === 0 ? (

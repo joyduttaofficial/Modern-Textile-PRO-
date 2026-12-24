@@ -3,7 +3,6 @@ import {
   BarChart3,
   Building2,
   CreditCard,
-  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -25,6 +24,7 @@ import { useApp } from '../context/AppContext.tsx';
 import { tr } from '../lib/i18n.ts';
 import type { NavSection } from '../lib/types.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
+import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 
 interface NavGroup {
   labelKey: string;
@@ -77,6 +77,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setSection,
     lang,
     setLang,
+    countryConfig,
     theme,
     setTheme,
     branchFilter,
@@ -124,9 +125,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </option>
             ))}
           </select>
-          <div className="mt-1.5 text-[11px] text-slate-400 flex items-center justify-between px-0.5 capitalize">
-            <span>{activeRole.replace('_', ' ')}</span>
-            <span>{activeTenant?.planId} · {activeTenant?.subscriptionStatus}</span>
+          <div className="mt-1.5 text-[11px] text-slate-400 flex items-center justify-between px-0.5 capitalize gap-1">
+            <span className="truncate">{activeRole.replace('_', ' ')}</span>
+            <span className="font-mono text-[10px] shrink-0">
+              {countryConfig.code} · {activeTenant?.currency || countryConfig.defaultCurrency}
+            </span>
           </div>
         </div>
       )}
@@ -160,7 +163,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       <Icon className="w-4 h-4 shrink-0" />
                       <span className="truncate">{tr(item.id, lang)}</span>
                       {item.id === 'staff' && unreadNotifs > 0 && (
-                        <span className="ml-auto text-[11px] font-mono text-amber-300 tabular-nums">
+                        <span className="ms-auto text-[11px] font-mono text-amber-300 tabular-nums">
                           {unreadNotifs}
                         </span>
                       )}
@@ -230,7 +233,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 aria-label="Filter by branch"
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
-                className="hidden sm:block ml-2 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200"
+                className="hidden sm:block ms-2 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200"
               >
                 <option value="all">{tr('allBranches', lang)}</option>
                 {data.branches.map((b) => (
@@ -265,13 +268,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
             </button>
-            <button
-              onClick={() => setLang(lang === 'en' ? 'bn' : 'en')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              {lang === 'en' ? 'বাংলা' : 'EN'}
-            </button>
+            <LanguageSwitcher lang={lang} onChange={setLang} compact />
             <button
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
               aria-label="Toggle color theme"
